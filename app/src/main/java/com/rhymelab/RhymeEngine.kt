@@ -38,7 +38,8 @@ object RhymeEngine {
  private fun normalized(e:Entry,cross:Boolean):List<String> = if(!cross)e.sounds else e.sounds.flatMap { p -> when(p){"AY"->listOf("A","J");"AW"->listOf("A","U");"EY"->listOf("E","J");"OY"->listOf("O","J");else->listOf(bridge[p]?:p.trimEnd('\''))} }
  private fun tail(e:Entry,cross:Boolean):List<String> = normalized(e.copy(sounds=e.tail),cross)
  private val nearPairs=setOf(setOf("B","P"),setOf("D","T"),setOf("G","K"),setOf("V","F"),setOf("Z","S"),setOf("ZH","SH"),setOf("I","Y"),setOf("IH","IY"),setOf("AH","AA"),setOf("O","U"))
- private fun cost(a:String,b:String):Double=when {a==b->0.0;a.trimEnd('\'')==b.trimEnd('\'')->0.25;setOf(a,b) in nearPairs->0.4;else->1.0}
+ private val nearMap=nearPairs.flatMap{p->p.map{v->v to (p-v)}}.groupBy({it.first},{it.second}).mapValues{it.value.flatten().toSet()}
+ private fun cost(a:String,b:String):Double=when {a==b->0.0;a.trimEnd('\'')==b.trimEnd('\'')->0.25;nearMap[a]?.contains(b)==true->0.4;else->1.0}
  private fun similarity(a:List<String>,b:List<String>):Double {if(a.isEmpty()||b.isEmpty())return 0.0;var prev=DoubleArray(b.size+1){it.toDouble()};for(i in a.indices){val row=DoubleArray(b.size+1);row[0]=(i+1).toDouble();for(j in b.indices)row[j+1]=minOf(row[j]+1,prev[j+1]+1,prev[j]+cost(a[i],b[j]));prev=row};return 1.0-prev.last()/maxOf(a.size,b.size)}
  fun classify(a:Entry,b:Entry):Hit? {
  val cross=a.lang!=b.lang;val x=tail(a,cross);val y=tail(b,cross);val s=similarity(x,y);val av=x.filter(::vowel);val bv=y.filter(::vowel);val ac=x.filterNot(::vowel);val bc=y.filterNot(::vowel);val cv=similarity(ac,bc);val vv=similarity(av,bv)
@@ -54,12 +55,12 @@ object RhymeEngine {
  fun key(word:String)=word.replace("\u0301","").lowercase().trim()
  fun phrase(words:List<Entry>):Entry? {if(words.isEmpty()||words.any{it.lang!=words.last().lang})return null;val last=words.last();return Entry(words.joinToString(" "){it.word},last.lang,words.flatMap{it.sounds},words.dropLast(1).sumOf{it.sounds.size}+last.stress,words.sumOf{it.syllables})}
  fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> = searchSequence(query,dict.asSequence(),type,limit,cross,minScore,syllables)
- fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> {
+ fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,deadlineNanos:Long=Long.MAX_VALUE):List<Hit> {
   if(limit<=0)return emptyList()
   val order=compareByDescending<Hit>{it.score}.thenByDescending{it.tags.size}.thenBy{it.entry.word}
   val heap=java.util.PriorityQueue<Hit>(order.reversed());val seen=mutableSetOf<String>()
-  for(e in dict){if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
-   val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
+  for(e in dict){if(System.nanoTime()>deadlineNanos)break;if(Thread.currentThread().isInterrupted)throw InterruptedException();if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
+   if(type in setOf("exact","rich","multi") && (query.lang!=e.lang || query.tail!=e.tail))continue;val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
    val k=e.lang+":"+e.word;if(k in seen)continue
    if(heap.size<limit||order.compare(h,heap.peek())<0){if(heap.size==limit){val old=heap.poll();seen.remove(old.entry.lang+":"+old.entry.word)};heap.add(h);seen.add(k)}
   };return heap.sortedWith(order)
