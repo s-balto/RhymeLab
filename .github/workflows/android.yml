@@ -15,8 +15,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - run: python3 tools/dictionaries.py
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: RhymeLab-0.2-APK
+          name: RhymeLab-0.3-APK
           path: app/build/outputs/apk/debug/app-debug.apk

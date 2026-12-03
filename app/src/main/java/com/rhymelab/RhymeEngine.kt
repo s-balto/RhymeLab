@@ -13,11 +13,13 @@ object RhymeEngine {
   val raw=transcription.trim().split(Regex("\\s+")); val stress=raw.indexOfLast{it.endsWith("1")}.let{if(it<0)raw.indexOfLast{it.endsWith("2")}else it}; if(stress<0)return null
   return Entry(word,"en",raw.map{it.trimEnd('0','1','2').let{p->if(p=="Y")"J" else p}},stress,raw.count{it.lastOrNull()?.isDigit()==true})
  }
+ private val ruMap=mapOf('а' to "A",'о' to "O",'е' to "E",'э' to "E",'и' to "I",'і' to "I",'ї' to "I",'ы' to "Y",'у' to "U",'я' to "A",'ю' to "U",'ё' to "O",'є' to "E",'б' to "B",'в' to "V",'г' to "G",'ґ' to "G",'д' to "D",'ж' to "ZH",'з' to "Z",'й' to "J",'к' to "K",'л' to "L",'м' to "M",'н' to "N",'п' to "P",'р' to "R",'с' to "S",'т' to "T",'ф' to "F",'х' to "KH",'ц' to "TS",'ч' to "CH",'ш' to "SH",'щ' to "SHCH")
+ private val ukMap=ruMap+ ('г' to "H")
  fun slavic(word:String,lang:String):Entry? {
   val text=word.lowercase(); val chars=text.replace("\u0301",""); val v="аеёиоуыэюяіїє"; val marked=text.indexOf('\u0301')-1
   val si=if(marked>=0 && chars.getOrNull(marked) in v.toList())marked else if('ё' in chars)chars.indexOf('ё') else if(chars.count{it in v}==1)chars.indexOfFirst{it in v} else return null
   val sounds=mutableListOf<String>(); var stress=-1
-  val map=mapOf('а' to "A",'о' to "O",'е' to "E",'э' to "E",'и' to "I",'і' to "I",'ї' to "I",'ы' to "Y",'у' to "U",'я' to "A",'ю' to "U",'ё' to "O",'є' to "E",'б' to "B",'в' to "V",'г' to (if(lang=="uk")"H" else "G"),'ґ' to "G",'д' to "D",'ж' to "ZH",'з' to "Z",'й' to "J",'к' to "K",'л' to "L",'м' to "M",'н' to "N",'п' to "P",'р' to "R",'с' to "S",'т' to "T",'ф' to "F",'х' to "KH",'ц' to "TS",'ч' to "CH",'ш' to "SH",'щ' to "SHCH")
+  val map=if(lang=="uk")ukMap else ruMap
   for((i,c) in chars.withIndex()){
    if(c=='ь'){if(sounds.isNotEmpty()&&!vowel(sounds.last()))sounds[sounds.lastIndex]=sounds.last()+"'";continue}
    var p=map[c]?:continue
@@ -51,5 +53,16 @@ object RhymeEngine {
  }
  fun key(word:String)=word.replace("\u0301","").lowercase().trim()
  fun phrase(words:List<Entry>):Entry? {if(words.isEmpty()||words.any{it.lang!=words.last().lang})return null;val last=words.last();return Entry(words.joinToString(" "){it.word},last.lang,words.flatMap{it.sounds},words.dropLast(1).sumOf{it.sounds.size}+last.stress,words.sumOf{it.syllables})}
- fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> = dict.asSequence().filter{(cross||type=="cross"||it.lang==query.lang)&&!(it.lang==query.lang&&key(it.word)==key(query.word))&&(syllables==0||it.syllables==syllables)}.mapNotNull{classify(query,it)}.filter{(type=="all"||type in it.tags)&&it.score>=minScore}.sortedWith(compareByDescending<Hit>{it.score}.thenByDescending{it.tags.size}.thenBy{it.entry.word}).distinctBy{it.entry.lang+":"+it.entry.word}.take(limit).toList()
+ fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> = searchSequence(query,dict.asSequence(),type,limit,cross,minScore,syllables)
+ fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> {
+  if(limit<=0)return emptyList()
+  val order=compareByDescending<Hit>{it.score}.thenByDescending{it.tags.size}.thenBy{it.entry.word}
+  val heap=java.util.PriorityQueue<Hit>(order.reversed());val seen=mutableSetOf<String>()
+  for(e in dict){if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
+   val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
+   val k=e.lang+":"+e.word;if(k in seen)continue
+   if(heap.size<limit||order.compare(h,heap.peek())<0){if(heap.size==limit){val old=heap.poll();seen.remove(old.entry.lang+":"+old.entry.word)};heap.add(h);seen.add(k)}
+  };return heap.sortedWith(order)
+ }
+ fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
 }
