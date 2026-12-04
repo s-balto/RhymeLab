@@ -54,13 +54,13 @@ object RhymeEngine {
  }
  fun key(word:String)=word.replace("\u0301","").lowercase().trim()
  fun phrase(words:List<Entry>):Entry? {if(words.isEmpty()||words.any{it.lang!=words.last().lang})return null;val last=words.last();return Entry(words.joinToString(" "){it.word},last.lang,words.flatMap{it.sounds},words.dropLast(1).sumOf{it.sounds.size}+last.stress,words.sumOf{it.syllables})}
- fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0):List<Hit> = searchSequence(query,dict.asSequence(),type,limit,cross,minScore,syllables)
- fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,deadlineNanos:Long=Long.MAX_VALUE):List<Hit> {
+ fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,maxScore:Int=100):List<Hit> = searchSequence(query,dict.asSequence(),type,limit,cross,minScore,syllables,maxScore=maxScore)
+ fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,deadlineNanos:Long=Long.MAX_VALUE,maxScore:Int=100):List<Hit> {
   if(limit<=0)return emptyList()
   val order=compareByDescending<Hit>{it.score}.thenByDescending{it.tags.size}.thenBy{it.entry.word}
   val heap=java.util.PriorityQueue<Hit>(order.reversed());val seen=mutableSetOf<String>()
   for(e in dict){if(System.nanoTime()>deadlineNanos)break;if(Thread.currentThread().isInterrupted)throw InterruptedException();if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
-   if(type in setOf("exact","rich","multi") && (query.lang!=e.lang || query.tail!=e.tail))continue;val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
+   if(type in setOf("exact","rich","multi") && (query.lang!=e.lang || query.tail!=e.tail))continue;val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||(h.score<minScore||h.score>maxScore))continue
    val k=e.lang+":"+key(e.word);if(k in seen)continue
    if(heap.size<limit||order.compare(h,heap.peek())<0){if(heap.size==limit){val removed=heap.poll();seen.remove(removed.entry.lang+":"+key(removed.entry.word))};heap.add(h);seen.add(k)}
   }
