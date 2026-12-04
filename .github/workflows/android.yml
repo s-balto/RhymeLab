@@ -1,8 +1,8 @@
-name: Build Android APK
+name: Build RhymeLab Android
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, release/v0.5-google-play]
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -15,9 +15,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: python3 tools/dictionaries.py
-      - run: gradle assembleDebug --no-daemon
+      - name: Build offline dictionaries
+        run: python3 tools/dictionaries.py
+      - name: Run JVM engine tests
+        run: |
+          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineTest.kt -include-runtime -d /tmp/engine-test.jar
+          java -jar /tmp/engine-test.jar
+          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV2Test.kt -include-runtime -d /tmp/engine-v2-test.jar
+          java -jar /tmp/engine-v2-test.jar
+          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV3Test.kt -include-runtime -d /tmp/engine-v3-test.jar
+          java -jar /tmp/engine-v3-test.jar
+          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV4Test.kt -include-runtime -d /tmp/engine-v4-test.jar
+          java -jar /tmp/engine-v4-test.jar
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+      - name: Build Google Play bundle
+        run: gradle bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: RhymeLab-0.4-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: RhymeLab-v0.5-build
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/bundle/release/app-release.aab
