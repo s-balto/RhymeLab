@@ -66,7 +66,7 @@ object RhymeEngine {
   val seen=mutableSetOf<String>()
   for(e in dict){if(System.nanoTime()>deadlineNanos)break;if(Thread.currentThread().isInterrupted)throw InterruptedException();if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
    if(type in setOf("exact","rich","multi") && (query.lang!=e.lang || query.tail!=e.tail))continue;val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
-   val k=e.lang+":"+key(e.entryWordForKey())
+   val k=e.lang+":"+key(e.word)
    if(k in seen)continue
    val bucket=if(diversify)h.type else "single"
    val heap=heaps.getOrPut(bucket){java.util.PriorityQueue<Hit>(order.reversed())}
