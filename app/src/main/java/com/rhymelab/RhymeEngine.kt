@@ -58,21 +58,13 @@ object RhymeEngine {
  fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,deadlineNanos:Long=Long.MAX_VALUE):List<Hit> {
   if(limit<=0)return emptyList()
   val order=compareByDescending<Hit>{it.score}.thenByDescending{it.tags.size}.thenBy{it.entry.word}
-  // "All" must show a representative mix of rhyme families. A single global
-  // top-100 heap lets exact 100% matches hide every near/assonant/dissonant hit.
-  val diversify=type=="all"
-  val perTypeLimit=if(diversify) maxOf(1,(limit+3)/4) else limit
-  val heaps=linkedMapOf<String,java.util.PriorityQueue<Hit>>()
-  val seen=mutableSetOf<String>()
+  val heap=java.util.PriorityQueue<Hit>(order.reversed());val seen=mutableSetOf<String>()
   for(e in dict){if(System.nanoTime()>deadlineNanos)break;if(Thread.currentThread().isInterrupted)throw InterruptedException();if(!(cross||type=="cross"||e.lang==query.lang)||(e.lang==query.lang&&key(e.word)==key(query.word))||(syllables!=0&&e.syllables!=syllables))continue
    if(type in setOf("exact","rich","multi") && (query.lang!=e.lang || query.tail!=e.tail))continue;val h=classify(query,e)?:continue;if((type!="all"&&type !in h.tags)||h.score<minScore)continue
-   val k=e.lang+":"+key(e.word)
-   if(k in seen)continue
-   val bucket=if(diversify)h.type else "single"
-   val heap=heaps.getOrPut(bucket){java.util.PriorityQueue<Hit>(order.reversed())}
-   if(heap.size<perTypeLimit||order.compare(h,heap.peek())<0){if(heap.size==perTypeLimit){val removed=heap.poll();seen.remove(removed.entry.lang+":"+key(removed.entry.word))};heap.add(h);seen.add(k)}
+   val k=e.lang+":"+key(e.word);if(k in seen)continue
+   if(heap.size<limit||order.compare(h,heap.peek())<0){if(heap.size==limit){val removed=heap.poll();seen.remove(removed.entry.lang+":"+key(removed.entry.word))};heap.add(h);seen.add(k)}
   }
-  return heaps.values.flatMap{it.toList()}.sortedWith(order).take(limit)
+  return heap.sortedWith(order)
  }
  fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
 }
