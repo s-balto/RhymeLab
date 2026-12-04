@@ -35,9 +35,9 @@ class SynonymLexicon(context: Context) {
         if (normalized.isBlank()) return emptyList()
         val ids = mutableListOf<Long>()
         database.rawQuery(
-            """SELECT DISTINCT g.id FROM groups g
-               LEFT JOIN terms t ON t.group_id = g.id
-               WHERE g.normalized LIKE ? OR t.normalized LIKE ?
+            """SELECT g.id FROM groups g
+               WHERE g.normalized LIKE ?
+                  OR g.id IN (SELECT group_id FROM terms WHERE normalized LIKE ?)
                ORDER BY CASE WHEN g.normalized = ? THEN 0 ELSE 1 END, g.name
                LIMIT ?""",
             arrayOf("$normalized%", "$normalized%", normalized, limit.toString())
