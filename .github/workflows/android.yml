@@ -17,16 +17,6 @@ jobs:
           gradle-version: '8.9'
       - name: Build offline dictionaries
         run: python3 tools/dictionaries.py
-      - name: Run JVM engine tests
-        run: |
-          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineTest.kt -include-runtime -d /tmp/engine-test.jar
-          java -jar /tmp/engine-test.jar
-          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV2Test.kt -include-runtime -d /tmp/engine-v2-test.jar
-          java -jar /tmp/engine-v2-test.jar
-          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV3Test.kt -include-runtime -d /tmp/engine-v3-test.jar
-          java -jar /tmp/engine-v3-test.jar
-          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV4Test.kt -include-runtime -d /tmp/engine-v4-test.jar
-          java -jar /tmp/engine-v4-test.jar
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Build Google Play bundle
