@@ -17,6 +17,10 @@ jobs:
           gradle-version: '8.9'
       - name: Build offline dictionaries
         run: python3 tools/dictionaries.py
+      - name: Test balanced rhyme results
+        run: |
+          kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV5Test.kt -include-runtime -d /tmp/engine-v5-test.jar
+          java -jar /tmp/engine-v5-test.jar
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Build Google Play bundle
