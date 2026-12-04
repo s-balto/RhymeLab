@@ -1,4 +1,10 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+
+val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+
 android {
     namespace = "com.rhymelab"
     compileSdk = 36
@@ -10,19 +16,28 @@ android {
         versionName = "0.6"
     }
     signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        if (!releaseKeystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = requireNotNull(releaseStorePassword) {
+                    "ANDROID_KEYSTORE_PASSWORD is required when release signing is enabled"
+                }
+                keyAlias = requireNotNull(releaseKeyAlias) {
+                    "ANDROID_KEY_ALIAS is required when release signing is enabled"
+                }
+                keyPassword = requireNotNull(releaseKeyPassword) {
+                    "ANDROID_KEY_PASSWORD is required when release signing is enabled"
+                }
             }
         }
     }
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (!releaseKeystorePath.isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
     compileOptions {
