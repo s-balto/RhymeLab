@@ -1,19 +1,41 @@
 import com.rhymelab.Entry
 import com.rhymelab.RhymeEngine as E
-fun main(){
- val q=Entry("query","ru",listOf("K","A","T"),1,1)
- val candidates=buildList {
-  repeat(40){i->add(Entry("exact_$i","ru",listOf("B","A","T"),1,1))}
-  repeat(40){i->add(Entry("assonance_$i","ru",listOf("B","A","D"),1,1))}
-  repeat(40){i->add(Entry("dissonance_$i","ru",listOf("B","E","T"),1,1))}
- }
- val all=E.searchSequence(q,candidates.asSequence(),type="all",limit=100)
- check(all.size==100) { "Expected 100 balanced hits, got ${all.size}" }
- check(all.count{it.type=="exact"}==25) { "Exact bucket was not capped at 25" }
- check(all.count{it.type=="assonance"}==25) { "Assonance bucket was not capped at 25" }
- check(all.count{it.type=="dissonance"}==25) { "Dissonance bucket was not capped at 25" }
- check(all.any{it.score<100}) { "All mode still hides non-exact matches" }
- val exact=E.searchSequence(q,candidates.asSequence(),type="exact",limit=100)
- check(exact.isNotEmpty() && exact.all{it.type=="exact"})
- println("Rhyme diversity regression test passed")
+
+fun main() {
+    val query = Entry("kat", "ru", listOf("K", "A", "T"), 1, 1)
+    val candidates = buildList {
+        repeat(40) { i -> add(Entry("exact_$i", "ru", listOf("B", "A", "T"), 1, 1)) }
+        repeat(40) { i -> add(Entry("assonance_$i", "ru", listOf("B", "A", "D"), 1, 1)) }
+        repeat(40) { i -> add(Entry("dissonance_$i", "ru", listOf("B", "E", "T"), 1, 1)) }
+    }
+
+    val all = E.searchSequence(query, candidates.asSequence(), type = "all", limit = 100)
+    check(all.size == 100) { "Expected top 100 results, got ${all.size}" }
+    check(all.any { it.score == 100 }) { "All mode should include exact rhymes" }
+    check(all.any { it.score < 100 }) { "All mode should include non-exact rhymes when they fit the top 100" }
+
+    // The key use case: a maximum score below 100 must remove every exact rhyme.
+    val nonExact = E.searchSequence(
+        query, candidates.asSequence(), type = "all", limit = 100, minScore = 0, maxScore = 99
+    )
+    check(nonExact.isNotEmpty()) { "Expected non-exact results below 100%" }
+    check(nonExact.all { it.score < 100 }) { "The below-100 filter returned an exact rhyme" }
+
+    val below60 = E.searchSequence(
+        query, candidates.asSequence(), type = "all", limit = 100, minScore = 0, maxScore = 59
+    )
+    check(below60.isNotEmpty()) { "Expected results in the below-60 band" }
+    check(below60.all { it.score in 0..59 }) { "Below-60 filter returned an out-of-band result" }
+
+    val exactOnly = E.searchSequence(
+        query, candidates.asSequence(), type = "all", limit = 100, minScore = 100, maxScore = 100
+    )
+    check(exactOnly.isNotEmpty() && exactOnly.all { it.score == 100 }) {
+        "100% filter must return exact-score results only"
+    }
+
+    val exactType = E.searchSequence(query, candidates.asSequence(), type = "exact", limit = 100)
+    check(exactType.isNotEmpty() && exactType.all { it.type == "exact" })
+
+    println("Rhyme score-band regression tests passed")
 }
