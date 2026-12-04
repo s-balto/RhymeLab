@@ -13,10 +13,10 @@ class MainActivity:Activity(){
  private val green=0xff1ed760.toInt();private val bg=0xff121212.toInt();private val panel=0xff242424.toInt()
  private lateinit var root:LinearLayout;private lateinit var body:LinearLayout
  private val executor=Executors.newSingleThreadExecutor();private var dict:List<Entry> = emptyList();private var ready=false; private var initError:String?=null; private var pending:java.util.concurrent.Future<*>?=null; private var lookupIndex:Map<String,List<Entry>> = emptyMap(); private var byLanguage:Map<String,List<Entry>> = emptyMap()
- private var lex:Lexicon?=null; private var queryText=""; private val metro=Metronome();private var lang="ru";private var ui="ru";private var screen=0;private var request=0
+ private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null; private var queryText=""; private val metro=Metronome();private var lang="ru";private var ui="ru";private var screen=0;private var request=0
  private val prefs by lazy{getSharedPreferences("rhymelab",MODE_PRIVATE)}
  private fun tr(ru:String,uk:String,en:String)=when(ui){"uk"->uk;"en"->en;else->ru}
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};synonymLexicon=try{SynonymLexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
  private fun dp(n:Int)=(n*resources.displayMetrics.density+0.5f).toInt()
  private fun shape(color:Int,r:Int=14)=android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
  private fun label(s:String,size:Float=16f,c:Int=Color.WHITE)=TextView(this).apply{text=s;textSize=size;setTextColor(c);setPadding(dp(4),dp(8),dp(4),dp(8))}
@@ -26,7 +26,7 @@ class MainActivity:Activity(){
  private fun field(h:String,value:String="")=EditText(this).apply{hint=h;setText(value);setTextColor(Color.WHITE);setHintTextColor(0xffaaaaaa.toInt());background=shape(panel);setPadding(dp(14),dp(12),dp(14),dp(12));textSize=17f}
  private fun spinner(items:List<String>,cb:(Int)->Unit)=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,items);onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:android.widget.AdapterView<*>?){};override fun onItemSelected(p:android.widget.AdapterView<*>?,v:View?,position:Int,id:Long){cb(position)}}}
  private fun gap(parent:LinearLayout,n:Int=8){parent.addView(View(this),LinearLayout.LayoutParams(1,dp(n)))}
- private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(3)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Рифмы","Рими","Rhymes"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo")).forEachIndexed{i,t->val b=button(t){show(i)};b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})};root.addView(nav);when(which){0->rhymes();1->studio();2->tempo();3->settings()}}
+ private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(4)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Рифмы","Рими","Rhymes"),tr("Синонимы","Синоніми","Synonyms"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo")).forEachIndexed{i,t->val b=button(t){show(i)};b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})};root.addView(nav);when(which){0->rhymes();1->synonyms();2->studio();3->tempo();4->settings()}}
  private var typeIndex=0;private var cross=false;private var syllables=0;private var minScore=0;private var maxScore=100
  private fun rhymes(){
   val langs=listOf("ru","uk","en");val keys=listOf("all","exact","near","assonance","dissonance","rich","multi","compound","cross");val names=listOf(tr("Все","Усі","All"),tr("Точные","Точні","Exact"),tr("Неточные","Неточні","Near"),tr("Ассонанс","Асонанс","Assonance"),tr("Диссонанс","Дисонанс","Dissonance"),tr("Богатые","Багаті","Rich"),tr("Мультисложные","Багатоскладові","Multisyllabic"),tr("Составные","Складені","Compound"),tr("Межъязыковые","Міжмовні","Cross-language"))
@@ -39,6 +39,64 @@ class MainActivity:Activity(){
   fun select(){if(!ready){Toast.makeText(this,tr("Словари ещё загружаются","Словники ще завантажуються","Dictionaries loading"),Toast.LENGTH_SHORT).show();return};pending?.cancel(true);val q=query.text.toString().trim().lowercase();if(q.isEmpty())return;queryText=q;val l=lang;val token=++request;choices.removeAllViews();results.removeAllViews();results.addView(label(tr("Определяем произношение…","Визначаємо вимову…","Finding pronunciation…")));val lookupTimeout=Runnable{if(token==request){request++;pending?.cancel(true);results.removeAllViews();results.addView(label(tr("Не удалось определить произношение. Повторите поиск.","Не вдалося визначити вимову. Повторіть пошук.","Pronunciation lookup timed out. Retry.")))}};results.postDelayed(lookupTimeout,15000);pending=executor.submit{try{fun lookup(w:String):List<Entry> = (lookupIndex[l+":"+RhymeEngine.key(w)].orEmpty()+(if(l=="en") emptyList() else lex?.lookup(w,l)?:emptyList())).distinctBy{it.word to it.sounds}
   val known=if(q.contains(' '))listOfNotNull(RhymeEngine.phrase(q.split(Regex("\\s+")).mapNotNull{w->lookup(w).firstOrNull()?:RhymeEngine.slavic(w,l)}.takeIf{it.size==q.split(Regex("\\s+")).size}?:emptyList()))else lookup(q);val options=if(l=="en"||q.contains(' '))known else (known+RhymeEngine.stressOptions(q,l)).distinctBy{it.sounds to it.stress};runOnUiThread{if(token!=request)return@runOnUiThread;results.removeCallbacks(lookupTimeout);results.removeAllViews();if(options.isEmpty()){results.addView(label(tr("Слово не найдено","Слово не знайдено","Word not found")));return@runOnUiThread};if(options.size>1){choices.addView(label(tr("Выберите ударение / произношение","Виберіть наголос / вимову","Choose pronunciation"),14f));options.forEachIndexed{i,e->choices.addView(button((if(i<known.size)"★ " else "")+e.word+(if(l=="en")" · "+e.sounds.joinToString(" ") else "")){runSearch(e)});gap(choices,4)}};runSearch(options.first())}}catch(ex:Exception){runOnUiThread{if(token==request){results.removeCallbacks(lookupTimeout);results.removeAllViews();results.addView(label(ex.message?:"Lookup error"))}}}}}
   val go=button(tr("Найти рифмы","Знайти рими","Find rhymes")){select()};go.background=shape(green);go.setTextColor(bg);body.addView(go);gap(body);body.addView(choices);body.addView(results);query.setOnEditorActionListener{_,_,_->select();true};query.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){queryText=s.toString();request++;pending?.cancel(true);choices.removeAllViews();results.removeAllViews()};override fun afterTextChanged(s:Editable?){}})
+ }
+
+ private fun synonyms(){
+  body.addView(label(tr("Русский словарь синонимов","Російський словник синонімів","Russian synonym dictionary"),21f,green))
+  body.addView(label(tr("Отдельно от поиска рифм","Окремо від пошуку рим","Independent from rhyme search"),13f,0xffaaaaaa.toInt()))
+  gap(body)
+  val query=field(tr("Введите русское слово","Введіть російське слово","Enter a Russian word"))
+  query.setSingleLine()
+  body.addView(query)
+  gap(body)
+  val results=vertical()
+  fun search(){
+   val q=query.text.toString().trim()
+   results.removeAllViews()
+   if(q.isBlank())return
+   val source=synonymLexicon
+   if(source?.available()!=true){
+    results.addView(label(tr("Словарь синонимов недоступен","Словник синонімів недоступний","Synonym dictionary unavailable"),14f,0xffff7777.toInt()))
+    return
+   }
+   val progress=label(tr("Поиск…","Пошук…","Searching…"),14f,0xffaaaaaa.toInt())
+   results.addView(progress)
+   executor.execute{
+    try{
+     val found=source.search(q)
+     runOnUiThread{
+      results.removeAllViews()
+      if(found.isEmpty()){
+       results.addView(label(tr("Ничего не найдено","Нічого не знайдено","No results found"),15f))
+      }else{
+       results.addView(label(tr("Найдено значений: ","Знайдено значень: ","Meanings found: ")+found.size,14f,green))
+       found.forEach{group->
+        val card=vertical()
+        card.background=shape(panel)
+        card.setPadding(dp(12),dp(5),dp(12),dp(8))
+        card.addView(label(group.name,19f,green))
+        if(group.definition.isNotBlank())card.addView(label(group.definition,13f,0xffcccccc.toInt()))
+        if(group.synonyms.isNotEmpty()){
+         card.addView(label(tr("Синонимы","Синоніми","Synonyms"),14f,Color.WHITE))
+         card.addView(label(group.synonyms.joinToString(" · "),15f))
+        }
+        if(group.similars.isNotEmpty()){
+         card.addView(label(tr("Близкие по смыслу","Близькі за значенням","Related in meaning"),13f,0xffbbbbbb.toInt()))
+         card.addView(label(group.similars.joinToString(" · "),14f,0xffbbbbbb.toInt()))
+        }
+        results.addView(card);gap(results,8)
+       }
+      }
+     }
+    }catch(e:Exception){
+     runOnUiThread{results.removeAllViews();results.addView(label(e.message?:tr("Ошибка поиска","Помилка пошуку","Search error"),14f,0xffff7777.toInt()))}
+    }
+   }
+  }
+  val go=button(tr("Найти синонимы","Знайти синоніми","Find synonyms")){search()}
+  go.background=shape(green);go.setTextColor(bg)
+  body.addView(go);gap(body);body.addView(results)
+  query.setOnEditorActionListener{_,_,_->search();true}
  }
  private val projects by lazy{try{org.json.JSONObject(prefs.getString("projects","{}")?:"{}") }catch(e:Exception){org.json.JSONObject()}}
  private var projectId="default"

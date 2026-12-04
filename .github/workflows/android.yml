@@ -7,10 +7,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,7 +21,10 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build offline dictionaries
-        run: python3 tools/dictionaries.py
+        run: |
+          python3 tools/dictionaries.py
+          python3 tools/synonyms.py
+          python3 tests/test_synonyms.py
       - name: Test rhyme score-band filters
         run: |
           kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV5Test.kt -include-runtime -d /tmp/engine-v5-test.jar
