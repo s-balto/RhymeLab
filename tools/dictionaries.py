@@ -23,7 +23,7 @@ def build():
                     if item: batch.append(item)
                     if len(batch)>=10000: db.executemany('insert or ignore into words values(?,?,?,?,?,?,?,?)',batch); count+=len(batch);batch=[]
             db.executemany('insert or ignore into words values(?,?,?,?,?,?,?,?)',batch);count+=len(batch); assert count>100000,(lang,count); print(lang,count)
-    db.executescript('create index by_suffix3 on words(lang,suffix3); create index by_suffix2 on words(lang,suffix2); create index by_both on words(lang,vowel,ending,syllables); create index lookup on words(lang,plain); create index by_vowel on words(lang,vowel,syllables); create index by_ending on words(lang,ending,syllables);');db.commit();db.close()
+    db.executescript('create index by_suffix3 on words(lang,suffix3); create index by_suffix2 on words(lang,suffix2); create index by_both on words(lang,vowel,ending,syllables); create index lookup on words(lang,plain); create index by_ending on words(lang,ending,syllables); ANALYZE;');db.execute('VACUUM');db.execute('PRAGMA optimize');db.commit(); sizes=db.execute('select lang,count(*) from words group by lang').fetchall(); print('Optimized SQLite rows:',sizes,'file bytes:',out.stat().st_size);db.close()
     (A/'Slavic-LICENSE.txt').write_bytes(urllib.request.urlopen(base+'LICENSE',timeout=60).read())
     (A/'Slavic-ATTRIBUTION.txt').write_text('Wiktionary contributors, via https://github.com/eugenysilin/russian-ukrainian-stress-data (CC BY-SA 4.0). Modified: filtered rows, accent insertion and SQLite indexing. Derived database CC BY-SA 4.0. Rebuild with tools/dictionaries.py. Source: https://www.wiktionary.org/\n')
 if __name__=='__main__': build()
