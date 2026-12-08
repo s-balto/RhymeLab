@@ -103,7 +103,7 @@ class MainActivity:Activity(){
   body.addView(label(tr("Сленг и выражения","Сленг та вирази","Slang & expressions"),22f,green))
   body.addView(label(tr("Офлайн-словарь для рэпа, поп-музыки и повседневных текстов","Offline slang lexicon","Offline slang lexicon"),13f,0xffaaaaaa.toInt()))
   val source=slangLexicon
-  body.addView(label(source?.let{tr("Записей: \${it.count()} · русский и английский","Записів: \${it.count()} · російська та англійська","\${it.count()} entries · Russian and English")}?:tr("Словарь недоступен","Словник недоступний","Lexicon unavailable"),12f,green))
+  body.addView(label(source?.let{tr("Записей: ${it.count()} · русский и английский","Записів: ${it.count()} · російська та англійська","${it.count()} entries · Russian and English")}?:tr("Словарь недоступен","Словник недоступний","Lexicon unavailable"),12f,green))
   gap(body)
   val query=field(tr("Найти слово, вариант или значение","Знайти слово або значення","Search word or meaning"))
   query.setSingleLine()
@@ -122,7 +122,7 @@ class MainActivity:Activity(){
    val lexicon=source
    if(lexicon==null){results.addView(label(tr("Не удалось загрузить словарь","Не вдалося завантажити словник","Could not load lexicon"),14f,0xffff7777.toInt()));return}
    val found=lexicon.search(query.text.toString(),language,category)
-   results.addView(label(tr("Найдено: \${found.size}","Знайдено: \${found.size}","Found: \${found.size}"),13f,green))
+   results.addView(label(tr("Найдено: ${found.size}","Знайдено: ${found.size}","Found: ${found.size}"),13f,green))
    if(found.isEmpty()){results.addView(label(tr("Попробуй другое слово или категорию","Спробуй інше слово або категорію","Try another word or category"),14f,0xffaaaaaa.toInt()));return}
    found.forEach{entry->
     val card=vertical()
@@ -134,7 +134,7 @@ class MainActivity:Activity(){
     card.addView(top)
     card.addView(label(entry.meaning,14f))
     if(entry.variants.isNotEmpty())card.addView(label(tr("Варианты: ","Варіанти: ","Variants: ")+entry.variants.joinToString(" · "),12f,0xffbbbbbb.toInt()))
-    card.addView(label("\${entry.category.uppercase()} · \${entry.status} · \${entry.era}",11f,0xff999999.toInt()))
+    card.addView(label("${entry.category.uppercase()} · ${entry.status} · ${entry.era}",11f,0xff999999.toInt()))
     card.setOnClickListener{(getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("RhymeLab",entry.word));Toast.makeText(this,tr("Слово скопировано","Слово скопійовано","Word copied"),Toast.LENGTH_SHORT).show()}
     results.addView(card);gap(results,6)
    }
