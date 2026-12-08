@@ -32,7 +32,7 @@ class MainActivity:Activity(){
   val langs=listOf("ru","uk","en");val keys=listOf("all","exact","near","assonance","dissonance","rich","multi","compound","cross");val names=listOf(tr("Все","Усі","All"),tr("Точные","Точні","Exact"),tr("Неточные","Неточні","Near"),tr("Ассонанс","Асонанс","Assonance"),tr("Диссонанс","Дисонанс","Dissonance"),tr("Богатые","Багаті","Rich"),tr("Мультисложные","Багатоскладові","Multisyllabic"),tr("Составные","Складені","Compound"),tr("Межъязыковые","Міжмовні","Cross-language"))
   initError?.let{body.addView(label(it,14f,0xffff7777.toInt()))};body.addView(label(if(ready)tr("Найди свою рифму","Знайди свою риму","Find your rhyme") else tr("Загрузка словарей…","Завантаження словників…","Loading dictionaries…"),21f));if(ready&&lex?.available()!=true)body.addView(label(tr("Расширенная база недоступна: тестовый словарь","Розширена база недоступна: тестовий словник","Extended database unavailable: sample dictionary"),13f,0xffbbbbbb.toInt()));val query=field(tr("Введите слово","Введіть слово","Enter a word"),queryText);query.setSingleLine();body.addView(query);gap(body)
   val tools=horizontal();val ls=spinner(listOf("Русский","Українська","English")){lang=langs[it]};ls.setSelection(langs.indexOf(lang));tools.addView(ls,LinearLayout.LayoutParams(0,dp(48),1f));tools.addView(button(tr("Фильтры","Фільтри","Filters")){
-   val box=vertical();box.setPadding(dp(16),dp(8),dp(16),dp(8));box.addView(spinner(names){typeIndex=it}.apply{setSelection(typeIndex)});box.addView(CheckBox(this).apply{text=tr("Все языки","Усі мови","All languages");isChecked=cross;setOnCheckedChangeListener{_,v->cross=v}});box.addView(spinner(listOf(tr("Любое число слогов","Будь-яка кількість складів","Any syllables"),"1","2","3","4","5","6")){syllables=it}.apply{setSelection(syllables)});box.addView(spinner(listOf(tr("Любой процент","Будь-який відсоток","Any score"),tr("Ниже 60%","Нижче 60%","Below 60%"),"60–79%","80–99%",tr("Точные · 100%","Точні · 100%","Exact · 100%"))){val bands=listOf(0 to 100,0 to 59,60 to 79,80 to 99,100 to 100);minScore=bands[it].first;maxScore=bands[it].second}.apply{setSelection(when{minScore==0&&maxScore==100->0;maxScore==59->1;minScore==60->2;minScore==80->3;minScore==100->4;else->0})});android.app.AlertDialog.Builder(this).setTitle(tr("Фильтры","Фільтри","Filters")).setView(box).setPositiveButton("OK",null).show()
+   val box=vertical();box.setPadding(dp(16),dp(8),dp(16),dp(8));box.addView(spinner(names){typeIndex=it}.apply{setSelection(typeIndex)});box.addView(CheckBox(this).apply{text=tr("Все языки","Все языки","All languages");isChecked=cross;setOnCheckedChangeListener{_,v->cross=v}});box.addView(spinner(listOf(tr("Любое число слогов","Будь-яка кількість складів","Any syllables"),"1","2","3","4","5","6")){syllables=it}.apply{setSelection(syllables)});box.addView(spinner(listOf(tr("Любой процент","Будь-який відсоток","Any score"),tr("Ниже 60%","Нижче 60%","Below 60%"),"60–79%","80–99%",tr("Точные · 100%","Точні · 100%","Exact · 100%"))){val bands=listOf(0 to 100,0 to 59,60 to 79,80 to 99,100 to 100);minScore=bands[it].first;maxScore=bands[it].second}.apply{setSelection(when{minScore==0&&maxScore==100->0;maxScore==59->1;minScore==60->2;minScore==80->3;minScore==100->4;else->0})});android.app.AlertDialog.Builder(this).setTitle(tr("Фильтры","Фільтри","Filters")).setView(box).setPositiveButton("OK",null).show()
   },LinearLayout.LayoutParams(dp(110),dp(44)));body.addView(tools);gap(body)
   val choices=vertical();val results=vertical()
   fun runSearch(e:Entry){pending?.cancel(true);val token=++request;val t=keys[typeIndex];val c=cross;val m=minScore;val mx=maxScore;val sy=syllables;results.removeAllViews();results.addView(label(tr("Ищем рифмы…","Шукаємо рими…","Searching…")));val timeout=Runnable{if(token==request){request++;pending?.cancel(true);results.removeAllViews();results.addView(label(tr("Поиск превысил лимит времени. Попробуйте точные рифмы.","Пошук перевищив ліміт часу. Спробуйте точні рими.","Search timed out. Try exact rhymes.")))}};results.postDelayed(timeout,15000);pending=executor.submit{try{val extra=sequence{for(l in listOf("ru","uk"))if(c||t=="cross"||l==e.lang)lex?.let{yieldAll(it.candidates(e,l,t,sy))}};val local=if(c||t=="cross")dict.asSequence() else byLanguage[e.lang].orEmpty().asSequence();val hits=RhymeEngine.searchSequence(e,if(e.lang!="en"&&(c||t=="cross"))extra+local else local+extra,t,100,c,m,sy,System.nanoTime()+8_000_000_000L,maxScore=mx);runOnUiThread{if(token!=request)return@runOnUiThread;results.removeCallbacks(timeout);results.removeAllViews();results.addView(label(if(hits.isEmpty())tr("Нет совпадений","Немає збігів","No matches")else "${e.word} · ${hits.size}",19f,green));results.addView(label(tr("Быстрый поиск · выборка словаря","Швидкий пошук · вибірка словника","Fast search · dictionary shortlist"),12f,0xffbbbbbb.toInt()));hits.forEach{h->val card=vertical();card.background=shape(panel);card.setPadding(dp(10),dp(3),dp(10),dp(3));val r=horizontal();r.addView(label(h.entry.word,18f),LinearLayout.LayoutParams(0,-2,1f));r.addView(label("${h.score}%",15f,green));card.addView(r);card.addView(label(h.entry.lang.uppercase()+" · "+h.tags.joinToString(" / "){names[keys.indexOf(it)]},12f,0xffbbbbbb.toInt()));card.setOnClickListener{(getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("RhymeLab",h.entry.word));Toast.makeText(this,tr("Скопировано","Скопійовано","Copied"),Toast.LENGTH_SHORT).show()};results.addView(card);gap(results,6)}}}catch(ex:Exception){runOnUiThread{if(token==request){results.removeCallbacks(timeout);results.removeAllViews();results.addView(label(ex.message?:"Search error"))}}}}}
@@ -100,12 +100,12 @@ class MainActivity:Activity(){
  }
 
  private fun slang(){
-  body.addView(label(tr("Сленг и выражения","Сленг та вирази","Slang & expressions"),22f,green))
+  body.addView(label(tr("Сленг и выражения","Сленг и выражения","Slang & expressions"),22f,green))
   body.addView(label(tr("Офлайн-словарь для рэпа, поп-музыки и повседневных текстов","Offline slang lexicon","Offline slang lexicon"),13f,0xffaaaaaa.toInt()))
-  val source=slangLexicon
-  body.addView(label(source?.let{tr("Записей: ${it.count()} · русский и английский","Записів: ${it.count()} · російська та англійська","${it.count()} entries · Russian and English")}?:tr("Словарь недоступен","Словник недоступний","Lexicon unavailable"),12f,green))
+  val source=slangLexicon ?: try{SlangLexicon(this).also{slangLexicon=it}}catch(e:Exception){null}
+  body.addView(label(source?.let{tr("Записей: ${it.count()} · русский и английский","Записей: ${it.count()} · русский и английский","${it.count()} entries · Russian and English")}?:tr("Словарь недоступен","Словник недоступний","Lexicon unavailable"),12f,green))
   gap(body)
-  val query=field(tr("Найти слово, вариант или значение","Знайти слово або значення","Search word or meaning"))
+  val query=field(tr("Найти слово, вариант или значение","Найти слово, вариант или значение","Search word or meaning"))
   query.setSingleLine()
   body.addView(query);gap(body)
   val controls=horizontal()
@@ -113,17 +113,17 @@ class MainActivity:Activity(){
   var category="all"
   val langSpinner=spinner(listOf(tr("Все языки","Усі мови","All languages"),"Русский","English")){language=listOf("all","ru","en")[it]}
   controls.addView(langSpinner,LinearLayout.LayoutParams(0,dp(48),1f))
-  val categorySpinner=spinner(listOf(tr("Все категории","Усі категорії","All categories"),"Music","Internet","Emotions","Lifestyle","Street","Creative")){category=listOf("all","music","internet","emotions","lifestyle","street","creative")[it]}
+  val categorySpinner=spinner(listOf(tr("Все категории","Все категории","All categories"),"Music","Internet","Emotions","Lifestyle","Street","Creative")){category=listOf("all","music","internet","emotions","lifestyle","street","creative")[it]}
   controls.addView(categorySpinner,LinearLayout.LayoutParams(0,dp(48),1f))
   body.addView(controls);gap(body)
   val results=vertical()
   fun render(){
    results.removeAllViews()
    val lexicon=source
-   if(lexicon==null){results.addView(label(tr("Не удалось загрузить словарь","Не вдалося завантажити словник","Could not load lexicon"),14f,0xffff7777.toInt()));return}
+   if(lexicon==null){results.addView(label(tr("Не удалось загрузить словарь","Не удалось загрузить словарь","Could not load lexicon"),14f,0xffff7777.toInt()));return}
    val found=lexicon.search(query.text.toString(),language,category)
-   results.addView(label(tr("Найдено: ${found.size}","Знайдено: ${found.size}","Found: ${found.size}"),13f,green))
-   if(found.isEmpty()){results.addView(label(tr("Попробуй другое слово или категорию","Спробуй інше слово або категорію","Try another word or category"),14f,0xffaaaaaa.toInt()));return}
+   results.addView(label(tr("Найдено: ${found.size}","Найдено: ${found.size}","Found: ${found.size}"),13f,green))
+   if(found.isEmpty()){results.addView(label(tr("Попробуй другое слово или категорию","Попробуй другое слово или категорию","Try another word or category"),14f,0xffaaaaaa.toInt()));return}
    found.forEach{entry->
     val card=vertical()
     card.background=shape(panel)
@@ -135,11 +135,11 @@ class MainActivity:Activity(){
     card.addView(label(entry.meaning,14f))
     if(entry.variants.isNotEmpty())card.addView(label(tr("Варианты: ","Варіанти: ","Variants: ")+entry.variants.joinToString(" · "),12f,0xffbbbbbb.toInt()))
     card.addView(label("${entry.category.uppercase()} · ${entry.status} · ${entry.era}",11f,0xff999999.toInt()))
-    card.setOnClickListener{(getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("RhymeLab",entry.word));Toast.makeText(this,tr("Слово скопировано","Слово скопійовано","Word copied"),Toast.LENGTH_SHORT).show()}
+    card.setOnClickListener{(getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("RhymeLab",entry.word));Toast.makeText(this,tr("Слово скопировано","Слово скопировано","Word copied"),Toast.LENGTH_SHORT).show()}
     results.addView(card);gap(results,6)
    }
   }
-  val go=button(tr("Найти","Знайти","Search")){render()}
+  val go=button(tr("Найти","Найти","Search")){render()}
   go.background=shape(green);go.setTextColor(bg)
   body.addView(go);gap(body);body.addView(results)
   query.setOnEditorActionListener{_,_,_->render();true}
