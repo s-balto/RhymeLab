@@ -2,7 +2,7 @@ name: Build RhymeLab Android
 on:
   workflow_dispatch:
   push:
-    branches: [main, release/v0.5-google-play]
+    branches: [main, release/v0.5-google-play, feature/writer-toolkit-v1]
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -45,7 +45,7 @@ jobs:
         run: gradle bundleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: RhymeLab-v0.6-build
+          name: RhymeLab-writer-toolkit-preview
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/bundle/release/app-release.aab
