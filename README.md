@@ -47,7 +47,7 @@ Safe system-bar insets, compact navigation, settings and search filters, diction
 
 
 ## Writer Toolkit — first milestone
-- Added an offline slang and expression lexicon with Russian and English entries only. Ukrainian slang is intentionally excluded from this feature scope for now; existing rhyme-language support is unchanged.
+- Added an offline slang and expression lexicon with 105 curated Russian and English entries only. Ukrainian slang is intentionally excluded from this feature scope for now; existing rhyme-language support is unchanged.
 - The Slang tab supports search across headwords, spelling variants, and meanings, plus language and category filters. Tapping an entry copies its headword.
 - Each entry stores category, spelling variants, era, register, genres, and a trend label (trending, current, established, or aging). Trend labels are editorial metadata, not measured live popularity.
 - Dataset: app/src/main/assets/slang.tsv; schema and Android reader: SlangLexicon.kt.
