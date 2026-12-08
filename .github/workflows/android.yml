@@ -25,6 +25,7 @@ jobs:
           python3 tools/dictionaries.py
           python3 tools/synonyms.py
           python3 tests/test_synonyms.py
+          python3 tests/test_slang.py
       - name: Test rhyme score-band filters
         run: |
           kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV5Test.kt -include-runtime -d /tmp/engine-v5-test.jar
