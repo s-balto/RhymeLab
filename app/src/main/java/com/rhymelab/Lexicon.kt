@@ -5,6 +5,9 @@ import java.io.File
 
 class Lexicon(context: Context) {
     private val db: SQLiteDatabase? = if (context.assets.list("")?.contains("slavic.db") == true) {
+        // Remove previous oversized database versions before copying the compact v5 file.
+        File(context.filesDir, "slavic-v3.db").delete()
+        File(context.filesDir, "slavic-v4.db").delete()
         val file = File(context.filesDir, "slavic-v5.db")
         if (!file.exists()) {
             val tmp = File(context.filesDir, "slavic-v5.tmp")
@@ -13,10 +16,7 @@ class Lexicon(context: Context) {
             }
             check(tmp.renameTo(file))
         }
-        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).also {
-            File(context.filesDir, "slavic-v3.db").delete()
-            File(context.filesDir, "slavic-v4.db").delete()
-        }
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
     } else null
 
     private fun toEntry(plain: String, stress: Int, lang: String): Entry? {
