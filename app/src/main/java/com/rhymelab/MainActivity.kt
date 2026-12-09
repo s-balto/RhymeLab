@@ -179,7 +179,7 @@ class MainActivity:Activity(){
    val lastLine=text.text.toString().lines().lastOrNull{it.isNotBlank()&&!it.trim().startsWith("[")}?.trim().orEmpty()
    val words=Regex("[\\p{L}’'-]+").findAll(lastLine).map{it.value}.toList().takeLast(3)
    if(words.isEmpty()){helperMessage(tr("Сначала напиши строку в редакторе.","Спочатку напиши рядок у редакторі.","Write a line in the editor first."));return}
-   val language=if(words.any{it.any{ch->ch in "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"}})"ru" else "en"
+   val language=if(words.any{it.any{ch->ch in "іїєґІЇЄҐ"}})"uk" else if(words.any{it.any{ch->ch in "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"}})"ru" else "en"
    fun findEntry(word:String):Entry?=lookupIndex[language+":"+RhymeEngine.key(word)].orEmpty().firstOrNull()?:if(language=="en")null else lex?.lookup(word,language)?.firstOrNull()?:RhymeEngine.slavic(word,language)
    val parts=words.mapNotNull(::findEntry)
    val query=if(parts.size==words.size&&parts.size>1)RhymeEngine.phrase(parts) else findEntry(words.last())
