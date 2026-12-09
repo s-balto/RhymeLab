@@ -89,5 +89,23 @@ fun main() {
         "Dynamic two-word phrase search should combine independently matched word pairs"
     }
 
+    val triplePhrase = E.searchCompoundPhrases(
+        listOf(
+            Entry("моя", "ru", listOf("M", "A"), 1, 2),
+            Entry("тихая", "ru", listOf("T", "I", "KH", "A"), 1, 3),
+            Entry("волна", "ru", listOf("V", "A", "N", "A"), 3, 2)
+        ),
+        sequenceOf(
+            Entry("твоя", "ru", listOf("T", "A"), 1, 2),
+            Entry("лихая", "ru", listOf("L", "I", "KH", "A"), 1, 3),
+            Entry("война", "ru", listOf("V", "A", "N", "A"), 3, 2)
+        ),
+        limit = 8,
+        minScore = 35
+    )
+    check(triplePhrase.any { it.entry.word == "твоя лихая война" }) {
+        "Dynamic three-word phrase search should combine matches for all three words"
+    }
+
     println("Rhyme score-band and dynamic compound tests passed")
 }
