@@ -177,7 +177,7 @@ class MainActivity:Activity(){
   fun showCompoundRhymes(){
    helperResults.removeAllViews()
    val lastLine=text.text.toString().lines().lastOrNull{it.isNotBlank()&&!it.trim().startsWith("[")}?.trim().orEmpty()
-   val words=Regex("[\\p{L}’'-]+").findAll(lastLine).map{it.value}.toList().takeLast(2)
+   val words=Regex("[\\p{L}’'-]+").findAll(lastLine).map{it.value}.toList().takeLast(3)
    if(words.isEmpty()){helperMessage(tr("Сначала напиши строку в редакторе.","Спочатку напиши рядок у редакторі.","Write a line in the editor first."));return}
    val language=if(words.any{it.any{ch->ch in "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"}})"ru" else "en"
    fun findEntry(word:String):Entry?=lookupIndex[language+":"+RhymeEngine.key(word)].orEmpty().firstOrNull()?:if(language=="en")null else lex?.lookup(word,language)?.firstOrNull()?:RhymeEngine.slavic(word,language)
@@ -185,7 +185,7 @@ class MainActivity:Activity(){
    val query=if(parts.size==words.size&&parts.size>1)RhymeEngine.phrase(parts) else findEntry(words.last())
    if(query==null){helperMessage(tr("Не удалось определить произношение последнего слова. Попробуй другое окончание.","Не вдалося визначити вимову останнього слова. Спробуй інше закінчення.","Couldn't identify the last word's pronunciation. Try another ending."));return}
    helperResults.addView(label(tr("Составные рифмы к «${query.word}»","Складені рими до «${query.word}»","Phrase rhymes for “${query.word}”"),15f,green))
-   val hits=if(parts.size==2)RhymeEngine.searchCompoundPairs(parts,byLanguage[language].orEmpty().asSequence(),limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)else RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
+   val hits=if(parts.size in 2..3)RhymeEngine.searchCompoundPhrases(parts,byLanguage[language].orEmpty().asSequence(),limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)else RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
    if(hits.isEmpty()){helperResults.addView(label(tr("Пока нет подходящих словосочетаний. Попробуй поиск по одному последнему слову.","Поки немає відповідних словосполучень. Спробуй пошук за одним останнім словом.","No matching phrases yet. Try searching with just the final word."),13f));return}
    hits.forEach{hit->helperResults.addView(button("${hit.entry.word} · ${hit.score}%"){text.append(if(text.text.endsWith("\n"))hit.entry.word else "\n"+hit.entry.word);save()});gap(helperResults,3)}
   }
