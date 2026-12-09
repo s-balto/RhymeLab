@@ -27,6 +27,19 @@ fun main() {
     check(below60.isNotEmpty()) { "Expected results in the below-60 band" }
     check(below60.all { it.score in 0..59 }) { "Below-60 filter returned an out-of-band result" }
 
+    for (threshold in listOf(60, 70, 80, 90, 100)) {
+        val below = E.searchSequence(
+            query, candidates.asSequence(), type = "all", limit = 100,
+            minScore = 0, maxScore = threshold - 1
+        )
+        check(below.all { it.score < threshold }) {
+            "Below-$threshold filter returned a result at or above its threshold"
+        }
+        check(below.none { it.score == 100 }) {
+            "Below-$threshold filter must exclude exact 100% rhymes"
+        }
+    }
+
     val exactOnly = E.searchSequence(
         query, candidates.asSequence(), type = "all", limit = 100, minScore = 100, maxScore = 100
     )
