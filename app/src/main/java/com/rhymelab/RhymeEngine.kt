@@ -97,5 +97,6 @@ object RhymeEngine {
   }
   return best.values.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.entry.word }).take(limit)
  }
-\n fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
+
+ fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
 }
