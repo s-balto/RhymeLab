@@ -157,6 +157,51 @@ class MainActivity:Activity(){
   if(projects.length()==0){projects.put("default",org.json.JSONObject().put("title",prefs.getString("title","")).put("lyrics",prefs.getString("lyrics","")));storeProjects()};if(!projects.has(projectId))projectId=projects.keys().next()
   body.addView(label(tr("Студия песен","Студія пісень","Song studio"),22f));val projectBar=horizontal();projectBar.addView(button(tr("Проекты","Проєкти","Projects")){val ids=projects.keys().asSequence().toList();val names=ids.map{projects.getJSONObject(it).optString("title").ifBlank{tr("Без названия","Без назви","Untitled")}};android.app.AlertDialog.Builder(this).setTitle(tr("Проекты","Проєкти","Projects")).setItems(names.toTypedArray()){_,i->projectId=ids[i];storeProjects();show(1)}.show()},LinearLayout.LayoutParams(0,-2,1f));projectBar.addView(button(tr("+ Новый","+ Новий","+ New")){projectId=java.util.UUID.randomUUID().toString();projects.put(projectId,org.json.JSONObject().put("title","").put("lyrics",""));storeProjects();show(1)},LinearLayout.LayoutParams(0,-2,1f));body.addView(projectBar);gap(body)
   val data=projects.getJSONObject(projectId);val title=field(tr("Название","Назва","Title"),data.optString("title"));body.addView(title);gap(body);val text=field(tr("Текст песни","Текст пісні","Lyrics"),data.optString("lyrics"));text.minLines=8;text.gravity=android.view.Gravity.TOP;body.addView(text);val analysis=label("",14f,0xffbbbbbb.toInt());body.addView(analysis)
+  val helperBox=vertical().apply{background=shape(panel);setPadding(dp(10),dp(8),dp(10),dp(10));visibility=View.GONE}
+  val helperResults=vertical()
+  fun helperMessage(message:String){helperResults.removeAllViews();helperResults.addView(label(message,14f,0xffdddddd.toInt()))}
+  fun showWriterAnalysis(){
+   helperResults.removeAllViews()
+   val report=WriterAssistant.analyze(text.text.toString())
+   if(report.lines.isEmpty()){helperMessage(tr("Добавь несколько строк — и я проверю текст.","Додай кілька рядків — і я перевірю текст.","Add a few lines and I'll check the lyrics."));return}
+   helperResults.addView(label(tr("Строки и слоги","Рядки та склади","Lines and syllables"),16f,green))
+   report.lines.forEach{row->helperResults.addView(label("#\${row.number} · \${row.syllables} \${tr("слогов","складів","syllables")} · …\${row.ending}",13f))}
+   if(report.syllableRange>2)helperResults.addView(label(tr("Ритм: заметная разница по длине строк (разброс \${report.syllableRange} слогов).","Ритм: помітна різниця в довжині рядків (розкид \${report.syllableRange} складів).","Rhythm: line lengths vary noticeably (range \${report.syllableRange} syllables)."),14f,0xffffc266.toInt()))
+   else helperResults.addView(label(tr("Длина строк достаточно ровная по числу слогов.","Довжина рядків досить рівна за кількістю складів.","Line lengths are fairly even by syllable count."),13f,green))
+   if(report.repeatedEndings.isNotEmpty()){helperResults.addView(label(tr("Повторяющиеся окончания:","Повторювані закінчення:","Repeated line endings:"),14f,0xffffc266.toInt()));report.repeatedEndings.forEach{(word,nums)->helperResults.addView(label("\${word} · \${nums.joinToString(", ")}",13f))}}
+   if(report.repeatedWords.isNotEmpty()){helperResults.addView(label(tr("Часто повторяются:","Часто повторюються:","Frequently repeated:"),14f,0xffffc266.toInt()));helperResults.addView(label(report.repeatedWords.entries.joinToString(" · "){"\${it.key} ×\${it.value}"},13f))}
+   if(report.repeatedEndings.isEmpty()&&report.repeatedWords.isEmpty())helperResults.addView(label(tr("Явных повторов окончаний и слов не нашёл.","Явних повторів закінчень і слів не знайшов.","No obvious repeated endings or words found."),13f,green))
+  }
+  fun showCompoundRhymes(){
+   helperResults.removeAllViews()
+   val lastLine=text.text.toString().lines().lastOrNull{it.isNotBlank()&&!it.trim().startsWith("[")}?.trim().orEmpty()
+   val words=Regex("[\\p{L}’'-]+").findAll(lastLine).map{it.value}.toList().takeLast(2)
+   if(words.isEmpty()){helperMessage(tr("Сначала напиши строку в редакторе.","Спочатку напиши рядок у редакторі.","Write a line in the editor first."));return}
+   val language=if(words.any{it.any{ch->ch in "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"}})"ru" else "en"
+   fun findEntry(word:String):Entry?=lookupIndex[language+":"+RhymeEngine.key(word)].orEmpty().firstOrNull()?:if(language=="en")null else lex?.lookup(word,language)?.firstOrNull()?:RhymeEngine.slavic(word,language)
+   val parts=words.mapNotNull(::findEntry)
+   val query=if(parts.size==words.size&&parts.size>1)RhymeEngine.phrase(parts) else findEntry(words.last())
+   if(query==null){helperMessage(tr("Не удалось определить произношение последнего слова. Попробуй другое окончание.","Не вдалося визначити вимову останнього слова. Спробуй інше закінчення.","Couldn't identify the last word's pronunciation. Try another ending."));return}
+   helperResults.addView(label(tr("Составные рифмы к «\${query.word}»","Складені рими до «\${query.word}»","Phrase rhymes for “\${query.word}”"),15f,green))
+   val hits=RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
+   if(hits.isEmpty()){helperResults.addView(label(tr("Пока нет подходящих словосочетаний. Попробуй поиск по одному последнему слову.","Поки немає відповідних словосполучень. Спробуй пошук за одним останнім словом.","No matching phrases yet. Try searching with just the final word."),13f));return}
+   hits.forEach{hit->helperResults.addView(button("\${hit.entry.word} · \${hit.score}%"){text.append(if(text.text.endsWith("\\n"))hit.entry.word else "\\n"+hit.entry.word);save()});gap(helperResults,3)}
+  }
+  fun showSlangPicks(){
+   helperResults.removeAllViews()
+   val source=slangLexicon?:try{SlangLexicon(this).also{slangLexicon=it}}catch(e:Exception){null}
+   val all=source?.search("", "all","all",100).orEmpty()
+   val picked=all.sortedWith(compareBy<SlangEntry>({when(it.status){"trending"->0;"current"->1;"established"->2;else->3}},{it.word})).take(16)
+   helperResults.addView(label(tr("Сленг и англицизмы — нажми, чтобы вставить","Сленг та англіцизми — натисни, щоб вставити","Slang & English borrowings — tap to insert"),14f,green))
+   picked.forEach{entry->helperResults.addView(button("\${entry.word} — \${entry.meaning}"){text.append(if(text.text.endsWith("\\n"))entry.word else " "+entry.word);save()});gap(helperResults,3)}
+  }
+  val helperToggle=button(tr("✦ Помощник автора","✦ Помічник автора","✦ Writing assistant")){helperBox.visibility=if(helperBox.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
+  body.addView(helperToggle);gap(body)
+  val helperActions=vertical()
+  helperActions.addView(button(tr("Проверить текст","Перевірити текст","Analyze lyrics")){showWriterAnalysis()});gap(helperActions,4)
+  helperActions.addView(button(tr("Составные рифмы к последней строке","Складені рими до останнього рядка","Phrase rhymes for last line")){showCompoundRhymes()});gap(helperActions,4)
+  helperActions.addView(button(tr("Подобрать сленг и англицизмы","Підібрати сленг та англіцизми","Suggest slang and English")){showSlangPicks()})
+  helperBox.addView(helperActions);gap(helperBox);helperBox.addView(helperResults);body.addView(helperBox);gap(body)
   fun save(){data.put("title",title.text.toString()).put("lyrics",text.text.toString());storeProjects()};fun analyze(){val lines=text.text.toString().lines().filter{it.isNotBlank()&&!it.startsWith("[")};analysis.text=tr("Слоги по строкам: ","Склади за рядками: ","Syllables per line: ")+lines.map{line->if(line.any{it.lowercaseChar() in "аеёиоуыэюяіїє"})line.count{it.lowercaseChar() in "аеёиоуыэюяіїє"}.toString()else "—"}.joinToString(" · ")}
   val watcher=object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){save();analyze()};override fun afterTextChanged(s:Editable?){}};title.addTextChangedListener(watcher);text.addTextChangedListener(watcher);analyze()
   val sections=horizontal();listOf(tr("Куплет","Куплет","Verse"),tr("Припев","Приспів","Chorus"),tr("Бридж","Бридж","Bridge")).forEach{part->sections.addView(button(part){text.append("\n[$part]\n")},LinearLayout.LayoutParams(0,-2,1f))};body.addView(sections);gap(body)
