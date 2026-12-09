@@ -30,6 +30,8 @@ jobs:
         run: |
           kotlinc app/src/main/java/com/rhymelab/RhymeEngine.kt tests/EngineV5Test.kt -include-runtime -d /tmp/engine-v5-test.jar
           java -jar /tmp/engine-v5-test.jar
+          kotlinc app/src/main/java/com/rhymelab/WriterAssistant.kt tests/WriterAssistantTest.kt -include-runtime -d /tmp/writer-assistant-test.jar
+          java -jar /tmp/writer-assistant-test.jar
       - name: Prepare optional Play upload signing
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
