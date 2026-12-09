@@ -190,8 +190,10 @@ class MainActivity:Activity(){
   fun showSlangPicks(){
    helperResults.removeAllViews()
    val source=slangLexicon?:try{SlangLexicon(this).also{slangLexicon=it}}catch(e:Exception){null}
-   val language=if(ui=="en")"en" else "ru"
-   val picked=source?.suggestFor(text.text.toString(),language,16).orEmpty()
+   val lyrics=text.text.toString()
+   val hasCyrillic=lyrics.any{it in 'а'..'я'||it in 'А'..'Я'||it=='ё'||it=='Ё'}
+   val language=if(!hasCyrillic&&Regex("[a-zA-Z]").containsMatchIn(lyrics))"en" else "ru"
+   val picked=source?.suggestFor(lyrics,language,16).orEmpty()
    helperResults.addView(label(tr("Подборка по содержанию текста — нажми, чтобы вставить","Добірка за змістом тексту — натисни, щоб вставити","Suggestions matched to your lyrics — tap to insert"),14f,green))
    if(picked.isEmpty()){helperMessage(tr("Подходящих слов пока нет. Добавь больше контекста в текст.","Поки немає відповідних слів. Додай більше контексту до тексту.","No matching words yet. Add more context to your lyrics."));return}
    picked.forEach{entry->helperResults.addView(button("${entry.word} — ${entry.meaning}"){text.append(if(text.text.endsWith("\n"))entry.word else " "+entry.word);save()});gap(helperResults,3)}
