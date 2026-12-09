@@ -51,7 +51,7 @@ class Lexicon(context: Context) {
             else -> q.sounds[q.stress]
         }
         val ending = q.tail.asReversed()
-            .map { it.trimEnd('\\'') }
+            .map { it.trimEnd('\'') }
             .firstOrNull { it !in setOf("A", "E", "I", "O", "U", "Y", "AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW") }
             ?.let {
                 when (it) {
