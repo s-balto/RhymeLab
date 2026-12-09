@@ -51,5 +51,12 @@ fun main() {
         "Compound phrases should be compared as full multisyllabic sequences"
     }
 
+    val compoundSearch = E.searchSequence(
+        phraseA, sequenceOf(phraseB), type = "compound", limit = 5, minScore = 90
+    )
+    check(compoundSearch.size == 1 && compoundSearch[0].entry.word == "твоя война") {
+        "Compound search should return a matching multiword phrase"
+    }
+
     println("Rhyme score-band regression tests passed")
 }
