@@ -165,11 +165,11 @@ class MainActivity:Activity(){
    val report=WriterAssistant.analyze(text.text.toString())
    if(report.lines.isEmpty()){helperMessage(tr("Добавь несколько строк — и я проверю текст.","Додай кілька рядків — і я перевірю текст.","Add a few lines and I'll check the lyrics."));return}
    helperResults.addView(label(tr("Строки и слоги","Рядки та склади","Lines and syllables"),16f,green))
-   report.lines.forEach{row->helperResults.addView(label("#\${row.number} · \${row.syllables} \${tr("слогов","складів","syllables")} · …\${row.ending}",13f))}
-   if(report.syllableRange>2)helperResults.addView(label(tr("Ритм: заметная разница по длине строк (разброс \${report.syllableRange} слогов).","Ритм: помітна різниця в довжині рядків (розкид \${report.syllableRange} складів).","Rhythm: line lengths vary noticeably (range \${report.syllableRange} syllables)."),14f,0xffffc266.toInt()))
+   report.lines.forEach{row->helperResults.addView(label("#${row.number} · ${row.syllables} ${tr("слогов","складів","syllables")} · …${row.ending}",13f))}
+   if(report.syllableRange>2)helperResults.addView(label(tr("Ритм: заметная разница по длине строк (разброс ${report.syllableRange} слогов).","Ритм: помітна різниця в довжині рядків (розкид ${report.syllableRange} складів).","Rhythm: line lengths vary noticeably (range ${report.syllableRange} syllables)."),14f,0xffffc266.toInt()))
    else helperResults.addView(label(tr("Длина строк достаточно ровная по числу слогов.","Довжина рядків досить рівна за кількістю складів.","Line lengths are fairly even by syllable count."),13f,green))
-   if(report.repeatedEndings.isNotEmpty()){helperResults.addView(label(tr("Повторяющиеся окончания:","Повторювані закінчення:","Repeated line endings:"),14f,0xffffc266.toInt()));report.repeatedEndings.forEach{(word,nums)->helperResults.addView(label("\${word} · \${nums.joinToString(", ")}",13f))}}
-   if(report.repeatedWords.isNotEmpty()){helperResults.addView(label(tr("Часто повторяются:","Часто повторюються:","Frequently repeated:"),14f,0xffffc266.toInt()));helperResults.addView(label(report.repeatedWords.entries.joinToString(" · "){"\${it.key} ×\${it.value}"},13f))}
+   if(report.repeatedEndings.isNotEmpty()){helperResults.addView(label(tr("Повторяющиеся окончания:","Повторювані закінчення:","Repeated line endings:"),14f,0xffffc266.toInt()));report.repeatedEndings.forEach{(word,nums)->helperResults.addView(label("${word} · ${nums.joinToString(", ")}",13f))}}
+   if(report.repeatedWords.isNotEmpty()){helperResults.addView(label(tr("Часто повторяются:","Часто повторюються:","Frequently repeated:"),14f,0xffffc266.toInt()));helperResults.addView(label(report.repeatedWords.entries.joinToString(" · "){"${it.key} ×${it.value}"},13f))}
    if(report.repeatedEndings.isEmpty()&&report.repeatedWords.isEmpty())helperResults.addView(label(tr("Явных повторов окончаний и слов не нашёл.","Явних повторів закінчень і слів не знайшов.","No obvious repeated endings or words found."),13f,green))
   }
   fun showCompoundRhymes(){
@@ -182,10 +182,10 @@ class MainActivity:Activity(){
    val parts=words.mapNotNull(::findEntry)
    val query=if(parts.size==words.size&&parts.size>1)RhymeEngine.phrase(parts) else findEntry(words.last())
    if(query==null){helperMessage(tr("Не удалось определить произношение последнего слова. Попробуй другое окончание.","Не вдалося визначити вимову останнього слова. Спробуй інше закінчення.","Couldn't identify the last word's pronunciation. Try another ending."));return}
-   helperResults.addView(label(tr("Составные рифмы к «\${query.word}»","Складені рими до «\${query.word}»","Phrase rhymes for “\${query.word}”"),15f,green))
+   helperResults.addView(label(tr("Составные рифмы к «${query.word}»","Складені рими до «${query.word}»","Phrase rhymes for “${query.word}”"),15f,green))
    val hits=RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
    if(hits.isEmpty()){helperResults.addView(label(tr("Пока нет подходящих словосочетаний. Попробуй поиск по одному последнему слову.","Поки немає відповідних словосполучень. Спробуй пошук за одним останнім словом.","No matching phrases yet. Try searching with just the final word."),13f));return}
-   hits.forEach{hit->helperResults.addView(button("\${hit.entry.word} · \${hit.score}%"){text.append(if(text.text.endsWith("\\n"))hit.entry.word else "\\n"+hit.entry.word);save()});gap(helperResults,3)}
+   hits.forEach{hit->helperResults.addView(button("${hit.entry.word} · ${hit.score}%"){text.append(if(text.text.endsWith("\n"))hit.entry.word else "\n"+hit.entry.word);save()});gap(helperResults,3)}
   }
   fun showSlangPicks(){
    helperResults.removeAllViews()
@@ -193,7 +193,7 @@ class MainActivity:Activity(){
    val all=source?.search("", "all","all",100).orEmpty()
    val picked=all.sortedWith(compareBy<SlangEntry>({when(it.status){"trending"->0;"current"->1;"established"->2;else->3}},{it.word})).take(16)
    helperResults.addView(label(tr("Сленг и англицизмы — нажми, чтобы вставить","Сленг та англіцизми — натисни, щоб вставити","Slang & English borrowings — tap to insert"),14f,green))
-   picked.forEach{entry->helperResults.addView(button("\${entry.word} — \${entry.meaning}"){text.append(if(text.text.endsWith("\\n"))entry.word else " "+entry.word);save()});gap(helperResults,3)}
+   picked.forEach{entry->helperResults.addView(button("${entry.word} — ${entry.meaning}"){text.append(if(text.text.endsWith("\n"))entry.word else " "+entry.word);save()});gap(helperResults,3)}
   }
   val helperToggle=button(tr("✦ Помощник автора","✦ Помічник автора","✦ Writing assistant")){helperBox.visibility=if(helperBox.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
   body.addView(helperToggle);gap(body)
