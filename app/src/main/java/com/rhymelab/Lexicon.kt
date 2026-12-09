@@ -74,10 +74,12 @@ class Lexicon(context: Context) {
             val placeholders = otherVowels.joinToString(",") { "?" }
             listOf("vowel IN ($placeholders) AND ending=?" to (otherVowels + ending))
         } else {
+            val allVowels = listOf("A", "E", "I", "O", "U", "Y")
+            val placeholders = allVowels.joinToString(",") { "?" }
             listOf(
                 "vowel=? AND ending=?" to listOf(vowel, ending),
                 "vowel=?" to listOf(vowel),
-                "ending=?" to listOf(ending)
+                "vowel IN ($placeholders) AND ending=?" to (allVowels + ending)
             )
         }
 
