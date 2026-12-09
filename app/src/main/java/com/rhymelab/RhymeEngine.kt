@@ -66,5 +66,36 @@ object RhymeEngine {
   }
   return heap.sortedWith(order)
  }
- fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
+
+ fun searchCompoundPairs(
+  parts: List<Entry>,
+  dict: Sequence<Entry>,
+  limit: Int = 12,
+  minScore: Int = 35,
+  maxScore: Int = 100,
+  deadlineNanos: Long = Long.MAX_VALUE
+ ): List<Hit> {
+  if (parts.size != 2 || parts[0].lang != parts[1].lang || limit <= 0) return emptyList()
+  val words = dict.filter { !it.word.contains(' ') && (it.lang == parts[0].lang || it.lang != parts[0].lang) }.toList()
+  val first = searchSequence(parts[0], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore)
+  val second = searchSequence(parts[1], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore)
+  if (first.isEmpty() || second.isEmpty()) return emptyList()
+  val query = phrase(parts) ?: return emptyList()
+  val best = mutableMapOf<String, Hit>()
+  for (a in first) {
+   if (System.nanoTime() > deadlineNanos) break
+   for (b in second) {
+    if (System.nanoTime() > deadlineNanos) break
+    val candidate = phrase(listOf(a.entry, b.entry)) ?: continue
+    if (key(candidate.word) == key(query.word)) continue
+    val hit = classify(query, candidate) ?: continue
+    if (hit.score !in minScore..maxScore) continue
+    val id = candidate.lang + ":" + key(candidate.word)
+    val old = best[id]
+    if (old == null || hit.score > old.score) best[id] = hit
+   }
+  }
+  return best.values.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.entry.word }).take(limit)
+ }
+\n fun stressOptions(word:String,lang:String):List<Entry>{val w=key(word);return w.indices.filter{w[it] in "аеёиоуыэюяіїє"}.mapNotNull{slavic(w.substring(0,it+1)+"\u0301"+w.substring(it+1),lang)}}
 }
