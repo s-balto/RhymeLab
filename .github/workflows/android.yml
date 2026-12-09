@@ -18,6 +18,7 @@ jobs:
       - name: Build offline dictionaries
         run: |
           python3 tools/dictionaries.py
+          python3 tests/test_dictionaries.py
           python3 tools/synonyms.py
           python3 tests/test_synonyms.py
           python3 tests/test_slang.py
