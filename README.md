@@ -44,3 +44,25 @@ Safe system-bar insets, compact navigation, settings and search filters, diction
 - Studio: system audio picker, play/pause, restart, whole-track loop, microphone recording to app-private M4A files, playback of project takes. Start beat manually before recording if wanted; use headphones. No sample-accurate alignment, mixing, audio backup, A–B loop or background recording yet. Microphone permission required; press Record again after granting it.
 - Gradle memory configuration preserved (6 GB). Android SDK preinstalled runner configuration preserved.
 - JVM tests: 24 checks, including full bundled English dictionary smoke test. Android APK and full Slavic DB not tested in this environment.
+
+
+## Writer Toolkit — first milestone
+- Added an offline slang and expression lexicon with 105 curated Russian and English entries only. Ukrainian slang is intentionally excluded from this feature scope for now; existing rhyme-language support is unchanged.
+- The Slang tab supports search across headwords, spelling variants, and meanings, plus language and category filters. Tapping an entry copies its headword.
+- Each entry stores category, spelling variants, era, register, genres, and a trend label (trending, current, established, or aging). Trend labels are editorial metadata, not measured live popularity.
+- Dataset: app/src/main/assets/slang.tsv; schema and Android reader: SlangLexicon.kt.
+- CI validates the TSV structure, language scope, required metadata, and duplicate headwords via python3 tests/test_slang.py.
+- Next planned milestones: word associations, cliché/frequency hints, multisyllabic phrase suggestions, phonetic cross-language rhymes (RU/EN only for now), and deeper flow/stress analysis. These are not implemented in this milestone.
+
+
+## Writer Toolkit — expanded milestone
+- Expanded the Russian/English slang and anglicism lexicon to 135 entries. It remains fully offline; Ukrainian slang entries are not included.
+- Expanded phrase banks: 40 Russian phrase candidates and 32 English phrase candidates. Compound phrases are phonetic sequences, not merely last-word matches.
+- Updated phrase stress handling so the rhyme engine compares the full phrase from the first stressed syllable. Added regression coverage for compound phrase search.
+- Added an offline Writing Assistant inside Song Studio:
+  - syllable counts per line and a rough line-length consistency check;
+  - repeated line-ending and frequently repeated-word detection;
+  - compound-rhyme suggestions for the last two words of the latest lyric line;
+  - current/trending slang and English borrowing suggestions with tap-to-insert.
+- The assistant does not send lyrics anywhere and does not rewrite text automatically. Its syllable counts are heuristic, especially for English pronunciation.
+- CI now runs the rhyme-engine compound tests and the standalone WriterAssistant analysis tests.

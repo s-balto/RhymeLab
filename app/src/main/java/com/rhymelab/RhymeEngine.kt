@@ -53,7 +53,7 @@ object RhymeEngine {
  return Hit(b,score,type,tags)
  }
  fun key(word:String)=word.replace("\u0301","").lowercase().trim()
- fun phrase(words:List<Entry>):Entry? {if(words.isEmpty()||words.any{it.lang!=words.last().lang})return null;val last=words.last();return Entry(words.joinToString(" "){it.word},last.lang,words.flatMap{it.sounds},words.dropLast(1).sumOf{it.sounds.size}+last.stress,words.sumOf{it.syllables})}
+ fun phrase(words:List<Entry>):Entry? {if(words.isEmpty()||words.any{it.lang!=words.last().lang})return null;val last=words.last();return Entry(words.joinToString(" "){it.word},last.lang,words.flatMap{it.sounds},words.first().stress,words.sumOf{it.syllables})}
  fun search(query:Entry,dict:List<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,maxScore:Int=100):List<Hit> = searchSequence(query,dict.asSequence(),type,limit,cross,minScore,syllables,maxScore=maxScore)
  fun searchSequence(query:Entry,dict:Sequence<Entry>,type:String="all",limit:Int=100,cross:Boolean=false,minScore:Int=0,syllables:Int=0,deadlineNanos:Long=Long.MAX_VALUE,maxScore:Int=100):List<Hit> {
   if(limit<=0)return emptyList()

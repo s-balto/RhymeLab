@@ -37,5 +37,26 @@ fun main() {
     val exactType = E.searchSequence(query, candidates.asSequence(), type = "exact", limit = 100)
     check(exactType.isNotEmpty() && exactType.all { it.type == "exact" })
 
+    val phraseA = E.phrase(listOf(
+        Entry("моя", "ru", listOf("M", "A"), 1, 2),
+        Entry("волна", "ru", listOf("V", "A", "N", "A"), 3, 2)
+    ))!!
+    val phraseB = E.phrase(listOf(
+        Entry("твоя", "ru", listOf("T", "A"), 1, 2),
+        Entry("война", "ru", listOf("V", "A", "N", "A"), 3, 2)
+    ))!!
+    check(phraseA.stress == 1) { "Compound phrase must start at the first word's stressed syllable" }
+    val compoundHit = E.classify(phraseA, phraseB)
+    check(compoundHit?.score == 100 && "compound" in compoundHit.tags) {
+        "Compound phrases should be compared as full multisyllabic sequences"
+    }
+
+    val compoundSearch = E.searchSequence(
+        phraseA, sequenceOf(phraseB), type = "compound", limit = 5, minScore = 90
+    )
+    check(compoundSearch.size == 1 && compoundSearch[0].entry.word == "твоя война") {
+        "Compound search should return a matching multiword phrase"
+    }
+
     println("Rhyme score-band regression tests passed")
 }
