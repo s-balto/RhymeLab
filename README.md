@@ -53,3 +53,16 @@ Safe system-bar insets, compact navigation, settings and search filters, diction
 - Dataset: app/src/main/assets/slang.tsv; schema and Android reader: SlangLexicon.kt.
 - CI validates the TSV structure, language scope, required metadata, and duplicate headwords via python3 tests/test_slang.py.
 - Next planned milestones: word associations, cliché/frequency hints, multisyllabic phrase suggestions, phonetic cross-language rhymes (RU/EN only for now), and deeper flow/stress analysis. These are not implemented in this milestone.
+
+
+## Writer Toolkit — expanded milestone
+- Expanded the Russian/English slang and anglicism lexicon to 135 entries. It remains fully offline; Ukrainian slang entries are not included.
+- Expanded phrase banks: 40 Russian phrase candidates and 32 English phrase candidates. Compound phrases are phonetic sequences, not merely last-word matches.
+- Updated phrase stress handling so the rhyme engine compares the full phrase from the first stressed syllable. Added regression coverage for compound phrase search.
+- Added an offline Writing Assistant inside Song Studio:
+  - syllable counts per line and a rough line-length consistency check;
+  - repeated line-ending and frequently repeated-word detection;
+  - compound-rhyme suggestions for the last two words of the latest lyric line;
+  - current/trending slang and English borrowing suggestions with tap-to-insert.
+- The assistant does not send lyrics anywhere and does not rewrite text automatically. Its syllable counts are heuristic, especially for English pronunciation.
+- CI now runs the rhyme-engine compound tests and the standalone WriterAssistant analysis tests.
