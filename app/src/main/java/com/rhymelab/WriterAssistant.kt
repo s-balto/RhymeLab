@@ -16,7 +16,6 @@ data class WriterAnalysis(
 
 object WriterAssistant {
     private val ruVowels = "аеёиоуыэюяіїє"
-    private val enVowels = "aeiouy"
 
     fun analyze(text: String): WriterAnalysis {
         val lines = text.lines().mapIndexedNotNull { index, raw ->
