@@ -58,5 +58,23 @@ fun main() {
         "Compound search should return a matching multiword phrase"
     }
 
-    println("Rhyme score-band regression tests passed")
+    val dynamicPairs = E.searchCompoundPairs(
+        listOf(
+            Entry("моя", "ru", listOf("M", "A"), 1, 2),
+            Entry("волна", "ru", listOf("V", "A", "N", "A"), 3, 2)
+        ),
+        sequenceOf(
+            Entry("твоя", "ru", listOf("T", "A"), 1, 2),
+            Entry("война", "ru", listOf("V", "A", "N", "A"), 3, 2),
+            Entry("страна", "ru", listOf("S", "T", "R", "A", "N", "A"), 4, 2),
+            Entry("одна", "ru", listOf("A", "D", "N", "A"), 3, 2)
+        ).asSequence(),
+        limit = 8,
+        minScore = 35
+    )
+    check(dynamicPairs.any { it.entry.word == "твоя война" && it.score == 100 }) {
+        "Dynamic two-word phrase search should combine independently matched word pairs"
+    }
+
+    println("Rhyme score-band and dynamic compound tests passed")
 }
