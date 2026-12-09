@@ -76,9 +76,9 @@ object RhymeEngine {
   deadlineNanos: Long = Long.MAX_VALUE
  ): List<Hit> {
   if (parts.size != 2 || parts[0].lang != parts[1].lang || limit <= 0) return emptyList()
-  val words = dict.filter { !it.word.contains(' ') && (it.lang == parts[0].lang || it.lang != parts[0].lang) }.toList()
-  val first = searchSequence(parts[0], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore)
-  val second = searchSequence(parts[1], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore)
+  val words = dict.filter { !it.word.contains(' ') && it.lang == parts[0].lang }.toList()
+  val first = searchSequence(parts[0], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore, deadlineNanos = deadlineNanos)
+  val second = searchSequence(parts[1], words.asSequence(), limit = 48, minScore = minScore, maxScore = maxScore, deadlineNanos = deadlineNanos)
   if (first.isEmpty() || second.isEmpty()) return emptyList()
   val query = phrase(parts) ?: return emptyList()
   val best = mutableMapOf<String, Hit>()
