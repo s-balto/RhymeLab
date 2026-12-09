@@ -183,16 +183,17 @@ class MainActivity:Activity(){
    val query=if(parts.size==words.size&&parts.size>1)RhymeEngine.phrase(parts) else findEntry(words.last())
    if(query==null){helperMessage(tr("Не удалось определить произношение последнего слова. Попробуй другое окончание.","Не вдалося визначити вимову останнього слова. Спробуй інше закінчення.","Couldn't identify the last word's pronunciation. Try another ending."));return}
    helperResults.addView(label(tr("Составные рифмы к «${query.word}»","Складені рими до «${query.word}»","Phrase rhymes for “${query.word}”"),15f,green))
-   val hits=RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
+   val hits=if(parts.size==2)RhymeEngine.searchCompoundPairs(parts,byLanguage[language].orEmpty().asSequence(),limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)else RhymeEngine.searchSequence(query,byLanguage[language].orEmpty().asSequence(),type="compound",limit=12,minScore=35,deadlineNanos=System.nanoTime()+2_000_000_000L)
    if(hits.isEmpty()){helperResults.addView(label(tr("Пока нет подходящих словосочетаний. Попробуй поиск по одному последнему слову.","Поки немає відповідних словосполучень. Спробуй пошук за одним останнім словом.","No matching phrases yet. Try searching with just the final word."),13f));return}
    hits.forEach{hit->helperResults.addView(button("${hit.entry.word} · ${hit.score}%"){text.append(if(text.text.endsWith("\n"))hit.entry.word else "\n"+hit.entry.word);save()});gap(helperResults,3)}
   }
   fun showSlangPicks(){
    helperResults.removeAllViews()
    val source=slangLexicon?:try{SlangLexicon(this).also{slangLexicon=it}}catch(e:Exception){null}
-   val all=source?.search("", "all","all",100).orEmpty()
-   val picked=all.sortedWith(compareBy<SlangEntry>({when(it.status){"trending"->0;"current"->1;"established"->2;else->3}},{it.word})).take(16)
-   helperResults.addView(label(tr("Сленг и англицизмы — нажми, чтобы вставить","Сленг та англіцизми — натисни, щоб вставити","Slang & English borrowings — tap to insert"),14f,green))
+   val language=if(ui=="en")"en" else "ru"
+   val picked=source?.suggestFor(text.text.toString(),language,16).orEmpty()
+   helperResults.addView(label(tr("Подборка по содержанию текста — нажми, чтобы вставить","Добірка за змістом тексту — натисни, щоб вставити","Suggestions matched to your lyrics — tap to insert"),14f,green))
+   if(picked.isEmpty()){helperMessage(tr("Подходящих слов пока нет. Добавь больше контекста в текст.","Поки немає відповідних слів. Додай більше контексту до тексту.","No matching words yet. Add more context to your lyrics."));return}
    picked.forEach{entry->helperResults.addView(button("${entry.word} — ${entry.meaning}"){text.append(if(text.text.endsWith("\n"))entry.word else " "+entry.word);save()});gap(helperResults,3)}
   }
   val helperToggle=button(tr("✦ Помощник автора","✦ Помічник автора","✦ Writing assistant")){helperBox.visibility=if(helperBox.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
