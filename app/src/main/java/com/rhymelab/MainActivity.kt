@@ -16,7 +16,7 @@ class MainActivity:Activity(){
  private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null;private var slangLexicon:SlangLexicon?=null; private var queryText=""; private var lang="ru";private var ui="ru";private var screen=0;private var request=0
  private val prefs by lazy{getSharedPreferences("rhymelab",MODE_PRIVATE)}
  private fun tr(ru:String,uk:String,en:String)=when(ui){"uk"->uk;"en"->en;else->ru}
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};synonymLexicon=try{SynonymLexicon(this)}catch(e:Exception){null};slangLexicon=try{SlangLexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);metroBpm=prefs.getInt("metroBpm",90).coerceIn(40,240);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};synonymLexicon=try{SynonymLexicon(this)}catch(e:Exception){null};slangLexicon=try{SlangLexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
  private fun dp(n:Int)=(n*resources.displayMetrics.density+0.5f).toInt()
  private fun shape(color:Int,r:Int=14)=android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat()}
  private fun label(s:String,size:Float=16f,c:Int=Color.WHITE)=TextView(this).apply{text=s;textSize=size;setTextColor(c);setPadding(dp(4),dp(8),dp(4),dp(8))}
@@ -253,6 +253,7 @@ class MainActivity:Activity(){
   val stepper = horizontal()
   stepper.addView(button("−") {
    metroBpm = (metroBpm - 1).coerceIn(40, 240)
+   prefs.edit().putInt("metroBpm", metroBpm).apply()
    value.text = "$metroBpm BPM"
    seek.progress = metroBpm - 40
    sendMetronomeUpdate()
@@ -287,13 +288,17 @@ class MainActivity:Activity(){
     override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
      metroBpm = p + 40
      value.text = "$metroBpm BPM"
-     if (user) sendMetronomeUpdate()
+     if (user) {
+      prefs.edit().putInt("metroBpm", metroBpm).apply()
+      sendMetronomeUpdate()
+     }
     }
    })
   }
   stepper.addView(seek, LinearLayout.LayoutParams(0, dp(52), 1f))
   stepper.addView(button("+") {
    metroBpm = (metroBpm + 1).coerceIn(40, 240)
+   prefs.edit().putInt("metroBpm", metroBpm).apply()
    value.text = "$metroBpm BPM"
    seek.progress = metroBpm - 40
    sendMetronomeUpdate()
@@ -322,6 +327,9 @@ class MainActivity:Activity(){
   var last = 0L
   val intervals = mutableListOf<Long>()
   body.addView(button(tr("Tap tempo", "Tap tempo", "Tap tempo")) {
+   // Start audible metronome on the first tap so the user can hear the pulse
+   // while continuing to tap and calibrate the tempo.
+   if (!MetronomeService.isRunning) startMetronome()
    val now = android.os.SystemClock.elapsedRealtime()
    if (last > 0) {
     val delta = now - last
@@ -329,6 +337,7 @@ class MainActivity:Activity(){
      intervals.add(delta)
      if (intervals.size > 5) intervals.removeAt(0)
      metroBpm = (60000 / intervals.average()).toInt().coerceIn(40, 240)
+     prefs.edit().putInt("metroBpm", metroBpm).apply()
      value.text = "$metroBpm BPM"
      seek.progress = metroBpm - 40
      sendMetronomeUpdate()
