@@ -12,8 +12,8 @@ import java.util.concurrent.Executors
 class MainActivity:Activity(){
  private val green=0xff1ed760.toInt();private val bg=0xff121212.toInt();private val panel=0xff242424.toInt()
  private lateinit var root:LinearLayout;private lateinit var body:LinearLayout
- private val executor=Executors.newSingleThreadExecutor();private var dict:List<Entry> = emptyList();private var ready=false; private var initError:String?=null; private var pending:java.util.concurrent.Future<*>?=null; private var lookupIndex:Map<String,List<Entry>> = emptyMap(); private var byLanguage:Map<String,List<Entry>> = emptyMap()
- private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null;private var slangLexicon:SlangLexicon?=null; private var queryText=""; private val metro=Metronome();private var lang="ru";private var ui="ru";private var screen=0;private var request=0
+ private val executor=Executors.newSingleThreadExecutor();private var metroBpm=90;private var metroBeats=4;private var metroDivision=1;private var dict:List<Entry> = emptyList();private var ready=false; private var initError:String?=null; private var pending:java.util.concurrent.Future<*>?=null; private var lookupIndex:Map<String,List<Entry>> = emptyMap(); private var byLanguage:Map<String,List<Entry>> = emptyMap()
+ private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null;private var slangLexicon:SlangLexicon?=null; private var queryText=""; private var lang="ru";private var ui="ru";private var screen=0;private var request=0
  private val prefs by lazy{getSharedPreferences("rhymelab",MODE_PRIVATE)}
  private fun tr(ru:String,uk:String,en:String)=when(ui){"uk"->uk;"en"->en;else->ru}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};synonymLexicon=try{SynonymLexicon(this)}catch(e:Exception){null};slangLexicon=try{SlangLexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
@@ -26,7 +26,7 @@ class MainActivity:Activity(){
  private fun field(h:String,value:String="")=EditText(this).apply{hint=h;setText(value);setTextColor(Color.WHITE);setHintTextColor(0xffaaaaaa.toInt());background=shape(panel);setPadding(dp(14),dp(12),dp(14),dp(12));textSize=17f}
  private fun spinner(items:List<String>,cb:(Int)->Unit)=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,items);onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:android.widget.AdapterView<*>?){};override fun onItemSelected(p:android.widget.AdapterView<*>?,v:View?,position:Int,id:Long){cb(position)}}}
  private fun gap(parent:LinearLayout,n:Int=8){parent.addView(View(this),LinearLayout.LayoutParams(1,dp(n)))}
- private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(5)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Рифмы","Рими","Rhymes"),tr("Синонимы","Синоніми","Synonyms"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo"),tr("Сленг","Сленг","Slang")).forEachIndexed{i,t->val b=button(t){show(i)};b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(4)})};root.addView(nav);when(which){0->rhymes();1->synonyms();2->studio();3->tempo();4->slang();5->settings()}}
+ private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(5)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Рифмы","Рими","Rhymes"),tr("Синонимы","Синоніми","Synonyms"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo"),tr("Сленг","Сленг","Slang")).forEachIndexed{i,t->val b=button(t){show(i)};b.textSize=11f;b.isSingleLine=true;b.maxLines=1;b.ellipsize=android.text.TextUtils.TruncateAt.END;b.minWidth=0;b.minimumWidth=0;b.setPadding(dp(1),dp(4),dp(1),dp(4));b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(2)})};root.addView(nav);when(which){0->rhymes();1->synonyms();2->studio();3->tempo();4->slang();5->settings()}}
  private var typeIndex=0;private var cross=false;private var syllables=0;private var minScore=0;private var maxScore=100
  private fun rhymes(){
   val langs=listOf("ru","uk","en");val keys=listOf("all","exact","near","assonance","dissonance","rich","multi","compound","cross");val names=listOf(tr("Все","Усі","All"),tr("Точные","Точні","Exact"),tr("Неточные","Неточні","Near"),tr("Ассонанс","Асонанс","Assonance"),tr("Диссонанс","Дисонанс","Dissonance"),tr("Богатые","Багаті","Rich"),tr("Мультисложные","Багатоскладові","Multisyllabic"),tr("Составные","Складені","Compound"),tr("Межъязыковые","Міжмовні","Cross-language"))
@@ -210,11 +210,133 @@ class MainActivity:Activity(){
   fun analyze(){val lines=text.text.toString().lines().filter{it.isNotBlank()&&!it.startsWith("[")};analysis.text=tr("Слоги по строкам: ","Склади за рядками: ","Syllables per line: ")+lines.map{line->if(line.any{it.lowercaseChar() in "аеёиоуыэюяіїє"})line.count{it.lowercaseChar() in "аеёиоуыэюяіїє"}.toString()else "—"}.joinToString(" · ")}
   val watcher=object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){save();analyze()};override fun afterTextChanged(s:Editable?){}};title.addTextChangedListener(watcher);text.addTextChangedListener(watcher);analyze()
   val sections=horizontal();listOf(tr("Куплет","Куплет","Verse"),tr("Припев","Приспів","Chorus"),tr("Бридж","Бридж","Bridge")).forEach{part->sections.addView(button(part){text.append("\n[$part]\n")},LinearLayout.LayoutParams(0,-2,1f))};body.addView(sections);gap(body)
-  body.addView(button(tr("Экспорт текста","Експорт тексту","Export lyrics")){save();startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,title.text.toString()+"\n\n"+text.text.toString())},"RhymeLab"))});gap(body);body.addView(button(tr("Резервная копия проектов","Резервна копія проєктів","Backup projects")){save();startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="application/json";putExtra(Intent.EXTRA_TITLE,"RhymeLab-backup.json")},301)});gap(body);body.addView(button(tr("Восстановить копию","Відновити копію","Restore backup")){startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="application/json"},302)});gap(body);body.addView(button(tr("Метроном вкл/выкл","Метроном увімк/вимк","Toggle metronome")){if(metro.active())metro.stop()else metro.start()});gap(body);audioPanel()
+  body.addView(button(tr("Экспорт текста","Експорт тексту","Export lyrics")){save();startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,title.text.toString()+"\n\n"+text.text.toString())},"RhymeLab"))});gap(body);body.addView(button(tr("Резервная копия проектов","Резервна копія проєктів","Backup projects")){save();startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="application/json";putExtra(Intent.EXTRA_TITLE,"RhymeLab-backup.json")},301)});gap(body);body.addView(button(tr("Восстановить копию","Відновити копію","Restore backup")){startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="application/json"},302)});gap(body);body.addView(button(tr("Метроном вкл/выкл","Метроном увімк/вимк","Toggle metronome")){if(MetronomeService.isRunning)stopMetronome()else startMetronome()});gap(body);audioPanel()
  }
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(resultCode!=RESULT_OK)return;val uri=data?.data?:return;try{if(requestCode==303){player?.release();player=null;val p=android.media.MediaPlayer();player=p;p.setDataSource(this,uri);p.setOnPreparedListener{Toast.makeText(this,tr("Минусовка готова","Мінусовка готова","Instrumental ready"),Toast.LENGTH_SHORT).show()};p.setOnErrorListener{_,_,_->player?.release();player=null;Toast.makeText(this,"Audio error",Toast.LENGTH_LONG).show();true};p.prepareAsync();return};if(requestCode==301){contentResolver.openOutputStream(uri)?.use{it.write(projects.toString().toByteArray(Charsets.UTF_8))}}else if(requestCode==302){val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:return;val imported=org.json.JSONObject(raw);val ids=imported.keys().asSequence().toList();val clean=ids.map{val p=imported.getJSONObject(it);org.json.JSONObject().put("title",p.getString("title")).put("lyrics",p.getString("lyrics"))};clean.forEach{projects.put(java.util.UUID.randomUUID().toString(),it)};storeProjects();show(1)}else return;Toast.makeText(this,"OK",Toast.LENGTH_SHORT).show()}catch(e:Exception){Toast.makeText(this,e.message?:"Error",Toast.LENGTH_LONG).show()}}
- private fun tempo(){val value=label("${metro.bpm} BPM",32f,green);body.addView(value);body.addView(SeekBar(this).apply{max=200;progress=metro.bpm-40;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){};override fun onProgressChanged(s:SeekBar?,p:Int,user:Boolean){metro.bpm=p+40;value.text="${metro.bpm} BPM"}})});body.addView(spinner(listOf("2/4","3/4","4/4","5/4","7/4")){metro.beats=listOf(2,3,4,5,7)[it]}.apply{setSelection(listOf(2,3,4,5,7).indexOf(metro.beats).coerceAtLeast(0))});body.addView(spinner(listOf("1/4","1/8","1/16","Triplets")){metro.division=listOf(1,2,4,3)[it]});val start=button(if(metro.active())"Stop" else "Start"){if(metro.active())metro.stop()else metro.start();show(2)};body.addView(start);var last=0L;val intervals=mutableListOf<Long>();body.addView(button("Tap tempo"){val now=android.os.SystemClock.elapsedRealtime();if(last>0){val delta=now-last;if(delta in 250..1500){intervals.add(delta);if(intervals.size>5)intervals.removeAt(0);metro.bpm=(60000/intervals.average()).toInt().coerceIn(40,240);value.text="${metro.bpm} BPM"}else intervals.clear()};last=now})}
+ private fun sendMetronomeUpdate() {
+  if (MetronomeService.isRunning) {
+   val intent = Intent(this, MetronomeService::class.java).apply {
+    action = MetronomeService.ACTION_UPDATE
+    putExtra(MetronomeService.EXTRA_BPM, metroBpm)
+    putExtra(MetronomeService.EXTRA_BEATS, metroBeats)
+    putExtra(MetronomeService.EXTRA_DIVISION, metroDivision)
+   }
+   startService(intent)
+  }
+ }
+ private fun startMetronome() {
+  if (android.os.Build.VERSION.SDK_INT >= 33 &&
+   checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+   requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 701)
+   return
+  }
+  val intent = Intent(this, MetronomeService::class.java).apply {
+   action = MetronomeService.ACTION_START
+   putExtra(MetronomeService.EXTRA_BPM, metroBpm)
+   putExtra(MetronomeService.EXTRA_BEATS, metroBeats)
+   putExtra(MetronomeService.EXTRA_DIVISION, metroDivision)
+  }
+  if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+ }
+ private fun stopMetronome() {
+  startService(Intent(this, MetronomeService::class.java).setAction(MetronomeService.ACTION_STOP))
+ }
+ override fun onRequestPermissionsResult(requestCode:Int, permissions:Array<out String>, grantResults:IntArray) {
+  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+  if (requestCode == 701 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) startMetronome()
+ }
+ private fun tempo() {
+  val value = label("$metroBpm BPM", 32f, green).apply { gravity = android.view.Gravity.CENTER }
+  body.addView(value, LinearLayout.LayoutParams(-1, -2))
+  gap(body, 4)
+  val stepper = horizontal()
+  stepper.addView(button("−") {
+   metroBpm = (metroBpm - 1).coerceIn(40, 240)
+   value.text = "$metroBpm BPM"
+   seek.progress = metroBpm - 40
+   sendMetronomeUpdate()
+  }, LinearLayout.LayoutParams(dp(58), dp(52)))
+  val seek = SeekBar(this).apply {
+   max = 200
+   progress = metroBpm - 40
+   progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
+    android.graphics.drawable.GradientDrawable().apply {
+     setColor(0xff3a3a3a.toInt()); cornerRadius = dp(20).toFloat()
+    },
+    android.graphics.drawable.ClipDrawable(
+     android.graphics.drawable.GradientDrawable().apply {
+      setColor(green); cornerRadius = dp(20).toFloat()
+     }, android.view.Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL
+    )
+   )).apply {
+    setId(0, android.R.id.background)
+    setId(1, android.R.id.progress)
+   }
+   thumb = android.graphics.drawable.GradientDrawable().apply {
+    shape = android.graphics.drawable.GradientDrawable.OVAL
+    setColor(green); setSize(dp(22), dp(22))
+   }
+   progressTintList = android.content.res.ColorStateList.valueOf(green)
+   thumbTintList = null
+   setPadding(dp(8), 0, dp(8), 0)
+   minimumHeight = dp(38)
+   setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+    override fun onStartTrackingTouch(s: SeekBar?) {}
+    override fun onStopTrackingTouch(s: SeekBar?) {}
+    override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
+     metroBpm = p + 40
+     value.text = "$metroBpm BPM"
+     if (user) sendMetronomeUpdate()
+    }
+   })
+  }
+  stepper.addView(seek, LinearLayout.LayoutParams(0, dp(52), 1f))
+  stepper.addView(button("+") {
+   metroBpm = (metroBpm + 1).coerceIn(40, 240)
+   value.text = "$metroBpm BPM"
+   seek.progress = metroBpm - 40
+   sendMetronomeUpdate()
+  }, LinearLayout.LayoutParams(dp(58), dp(52)))
+  body.addView(stepper)
+  gap(body, 12)
+  body.addView(label(tr("Размер такта", "Розмір такту", "Time signature"), 13f, 0xffaaaaaa.toInt()))
+  body.addView(spinner(listOf("2/4", "3/4", "4/4", "5/4", "7/4")) {
+   metroBeats = listOf(2, 3, 4, 5, 7)[it]
+   sendMetronomeUpdate()
+  }.apply { setSelection(listOf(2, 3, 4, 5, 7).indexOf(metroBeats).coerceAtLeast(0)) },
+   LinearLayout.LayoutParams(-1, dp(50)))
+  gap(body, 6)
+  body.addView(label(tr("Деление", "Поділ", "Subdivision"), 13f, 0xffaaaaaa.toInt()))
+  body.addView(spinner(listOf("1/4", "1/8", "1/16", "Triplets")) {
+   metroDivision = listOf(1, 2, 4, 3)[it]
+   sendMetronomeUpdate()
+  }.apply { setSelection(listOf(1, 2, 4, 3).indexOf(metroDivision).coerceAtLeast(0)) },
+   LinearLayout.LayoutParams(-1, dp(50)))
+  gap(body, 10)
+  body.addView(button(if (MetronomeService.isRunning) tr("Остановить", "Зупинити", "Stop") else tr("Запустить метроном", "Запустити метроном", "Start metronome")) {
+   if (MetronomeService.isRunning) stopMetronome() else startMetronome()
+   show(3)
+  }.apply { background = shape(green); setTextColor(bg) }, LinearLayout.LayoutParams(-1, dp(50)))
+  gap(body, 6)
+  var last = 0L
+  val intervals = mutableListOf<Long>()
+  body.addView(button(tr("Tap tempo", "Tap tempo", "Tap tempo")) {
+   val now = android.os.SystemClock.elapsedRealtime()
+   if (last > 0) {
+    val delta = now - last
+    if (delta in 250..1500) {
+     intervals.add(delta)
+     if (intervals.size > 5) intervals.removeAt(0)
+     metroBpm = (60000 / intervals.average()).toInt().coerceIn(40, 240)
+     value.text = "$metroBpm BPM"
+     seek.progress = metroBpm - 40
+     sendMetronomeUpdate()
+    } else intervals.clear()
+   }
+   last = now
+  }, LinearLayout.LayoutParams(-1, dp(48)))
+ }
  private fun settings(){body.addView(label(tr("Язык интерфейса","Мова інтерфейсу","Interface language")));listOf("ru" to "Русский","uk" to "Українська","en" to "English").forEach{(k,n)->body.addView(button(n){ui=k;prefs.edit().putString("ui",k).apply();show(3)})}}
  override fun onStop(){super.onStop();stopRecording();try{player?.pause();vocal?.pause()}catch(_:Exception){}}
- override fun onDestroy(){metro.stop();pending?.cancel(true);executor.shutdownNow();player?.release();vocal?.release();super.onDestroy()}
+ override fun onDestroy(){pending?.cancel(true);executor.shutdownNow();player?.release();vocal?.release();super.onDestroy()}
 }
