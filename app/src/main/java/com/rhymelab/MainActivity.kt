@@ -249,6 +249,7 @@ class MainActivity:Activity(){
   val value = label("$metroBpm BPM", 32f, green).apply { gravity = android.view.Gravity.CENTER }
   body.addView(value, LinearLayout.LayoutParams(-1, -2))
   gap(body, 4)
+  lateinit var seek: SeekBar
   val stepper = horizontal()
   stepper.addView(button("−") {
    metroBpm = (metroBpm - 1).coerceIn(40, 240)
@@ -256,7 +257,7 @@ class MainActivity:Activity(){
    seek.progress = metroBpm - 40
    sendMetronomeUpdate()
   }, LinearLayout.LayoutParams(dp(58), dp(52)))
-  val seek = SeekBar(this).apply {
+  seek = SeekBar(this).apply {
    max = 200
    progress = metroBpm - 40
    progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
