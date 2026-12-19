@@ -13,8 +13,9 @@ class MainActivity:Activity(){
  private val green=0xff1ed760.toInt();private val bg=0xff121212.toInt();private val panel=0xff242424.toInt()
  private lateinit var root:LinearLayout;private lateinit var body:LinearLayout
  private val executor=Executors.newSingleThreadExecutor();private var metroBpm=90;private var metroBeats=4;private var metroDivision=1;private var dict:List<Entry> = emptyList();private var ready=false; private var initError:String?=null; private var pending:java.util.concurrent.Future<*>?=null; private var lookupIndex:Map<String,List<Entry>> = emptyMap(); private var byLanguage:Map<String,List<Entry>> = emptyMap()
- private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null;private var slangLexicon:SlangLexicon?=null; private var queryText=""; private var lang="ru";private var ui="ru";private var screen=0;private var request=0
+ private var lex:Lexicon?=null; private var synonymLexicon:SynonymLexicon?=null;private var slangLexicon:SlangLexicon?=null;private var dictionaryMode=false; private var queryText=""; private var lang="ru";private var ui="ru";private var screen=0;private var request=0
  private val prefs by lazy{getSharedPreferences("rhymelab",MODE_PRIVATE)}
+ private val tapTone by lazy{android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,80)}
  private fun tr(ru:String,uk:String,en:String)=when(ui){"uk"->uk;"en"->en;else->ru}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);metroBpm=prefs.getInt("metroBpm",90).coerceIn(40,240);ui=prefs.getString("ui","ru")?:"ru";projectId=prefs.getString("projectId","default")?:"default";show(0);executor.execute{try{lex=try{Lexicon(this)}catch(e:Exception){null};synonymLexicon=try{SynonymLexicon(this)}catch(e:Exception){null};slangLexicon=try{SlangLexicon(this)}catch(e:Exception){null};val list=mutableListOf<Entry>();for(l in listOf("ru","uk"))assets.open("$l.txt").bufferedReader().useLines{lines->lines.forEach{RhymeEngine.slavic(it,l)?.let(list::add)}};assets.open("en.tsv").bufferedReader().useLines{lines->lines.forEach{val p=it.split('\t');if(p.size==2)RhymeEngine.english(p[0],p[1])?.let(list::add)}};for(l in listOf("ru","uk","en")){assets.open("phrases_$l.txt").bufferedReader().useLines{lines->lines.forEach{line->val ws=line.split(' ');val es=ws.mapNotNull{w->list.firstOrNull{it.lang==l&&RhymeEngine.key(it.word)==RhymeEngine.key(w)}?:if(l=="en")null else RhymeEngine.slavic(w,l)};if(es.size==ws.size)RhymeEngine.phrase(es)?.let(list::add)}}};val index=list.groupBy{it.lang+":"+RhymeEngine.key(it.word)};val languages=list.groupBy{it.lang};runOnUiThread{dict=list;lookupIndex=index;byLanguage=languages;ready=true;if(screen==0)show(0)}}catch(ex:Exception){runOnUiThread{initError=ex.message?:"Dictionary initialization error";if(screen==0)show(0)}}}}
  private fun dp(n:Int)=(n*resources.displayMetrics.density+0.5f).toInt()
@@ -26,9 +27,14 @@ class MainActivity:Activity(){
  private fun field(h:String,value:String="")=EditText(this).apply{hint=h;setText(value);setTextColor(Color.WHITE);setHintTextColor(0xffaaaaaa.toInt());background=shape(panel);setPadding(dp(14),dp(12),dp(14),dp(12));textSize=17f}
  private fun spinner(items:List<String>,cb:(Int)->Unit)=Spinner(this).apply{adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,items);onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:android.widget.AdapterView<*>?){};override fun onItemSelected(p:android.widget.AdapterView<*>?,v:View?,position:Int,id:Long){cb(position)}}}
  private fun gap(parent:LinearLayout,n:Int=8){parent.addView(View(this),LinearLayout.LayoutParams(1,dp(n)))}
- private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(5)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Рифмы","Рими","Rhymes"),tr("Синонимы","Синоніми","Synonyms"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo"),tr("Сленг","Сленг","Slang")).forEachIndexed{i,t->val b=button(t){show(i)};b.textSize=11f;b.isSingleLine=true;b.maxLines=1;b.ellipsize=android.text.TextUtils.TruncateAt.END;b.minWidth=0;b.minimumWidth=0;b.setPadding(dp(1),dp(4),dp(1),dp(4));b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(2)})};root.addView(nav);when(which){0->rhymes();1->synonyms();2->studio();3->tempo();4->slang();5->settings()}}
+ private fun show(which:Int){screen=which;request++;pending?.cancel(true);root=vertical();root.setBackgroundColor(bg);setContentView(root);root.setOnApplyWindowInsetsListener{v,i->if(android.os.Build.VERSION.SDK_INT>=30){val bars=i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime());v.setPadding(bars.left+dp(16),bars.top+dp(8),bars.right+dp(16),bars.bottom+dp(8))}else{v.setPadding(i.systemWindowInsetLeft+dp(16),i.systemWindowInsetTop+dp(8),i.systemWindowInsetRight+dp(16),i.systemWindowInsetBottom+dp(8))};i};root.requestApplyInsets();val head=horizontal();head.addView(label("RhymeLab",26f,green),LinearLayout.LayoutParams(0,-2,1f));head.addView(button("⚙"){show(5)},LinearLayout.LayoutParams(dp(48),dp(44)));root.addView(head);gap(root);val scroll=ScrollView(this);body=vertical();scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));gap(root);val nav=horizontal();listOf(tr("Словарь","Словник","Dictionary"),tr("Синонимы","Синоніми","Synonyms"),tr("Студия","Студія","Studio"),tr("Темп","Темп","Tempo")).forEachIndexed{i,t->val b=button(t){show(i)};b.textSize=11f;b.isSingleLine=true;b.maxLines=1;b.ellipsize=android.text.TextUtils.TruncateAt.END;b.minWidth=0;b.minimumWidth=0;b.setPadding(dp(1),dp(4),dp(1),dp(4));b.setTextColor(if(i==which)green else Color.WHITE);nav.addView(b,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginEnd=dp(2)})};root.addView(nav);when(which){0->rhymes();1->synonyms();2->studio();3->tempo();5->settings()}}
  private var typeIndex=0;private var cross=false;private var syllables=0;private var minScore=0;private var maxScore=100
  private fun rhymes(){
+  val modes=horizontal()
+  modes.addView(button(tr("Рифмы","Рими","Rhymes")){dictionaryMode=false;show(0)},LinearLayout.LayoutParams(0,dp(44),1f).apply{marginEnd=dp(4)})
+  modes.addView(button(tr("Англицизмы и сленг","Англіцизми та сленг","Anglicisms & slang")){dictionaryMode=true;show(0)},LinearLayout.LayoutParams(0,dp(44),1f))
+  body.addView(modes);gap(body,6)
+  if(dictionaryMode){slang();return}
   val langs=listOf("ru","uk","en");val keys=listOf("all","exact","near","assonance","dissonance","rich","multi","compound","cross");val names=listOf(tr("Все","Усі","All"),tr("Точные","Точні","Exact"),tr("Неточные","Неточні","Near"),tr("Ассонанс","Асонанс","Assonance"),tr("Диссонанс","Дисонанс","Dissonance"),tr("Богатые","Багаті","Rich"),tr("Мультисложные","Багатоскладові","Multisyllabic"),tr("Составные","Складені","Compound"),tr("Межъязыковые","Міжмовні","Cross-language"))
   initError?.let{body.addView(label(it,14f,0xffff7777.toInt()))};body.addView(label(if(ready)tr("Найди свою рифму","Знайди свою риму","Find your rhyme") else tr("Загрузка словарей…","Завантаження словників…","Loading dictionaries…"),21f));if(ready&&lex?.available()!=true)body.addView(label(tr("Расширенная база недоступна: тестовый словарь","Розширена база недоступна: тестовий словник","Extended database unavailable: sample dictionary"),13f,0xffbbbbbb.toInt()));val query=field(tr("Введите слово","Введіть слово","Enter a word"),queryText);query.setSingleLine();body.addView(query);gap(body)
   val tools=horizontal();val ls=spinner(listOf("Русский","Українська","English")){lang=langs[it]};ls.setSelection(langs.indexOf(lang));tools.addView(ls,LinearLayout.LayoutParams(0,dp(48),1f));tools.addView(button(tr("Фильтры","Фільтри","Filters")){
@@ -100,8 +106,8 @@ class MainActivity:Activity(){
  }
 
  private fun slang(){
-  body.addView(label(tr("Сленг и выражения","Сленг и выражения","Slang & expressions"),22f,green))
-  body.addView(label(tr("Офлайн-словарь для рэпа, поп-музыки и повседневных текстов","Offline slang lexicon","Offline slang lexicon"),13f,0xffaaaaaa.toInt()))
+  body.addView(label(tr("Англицизмы и сленг","Англіцизми та сленг","Anglicisms & slang"),22f,green))
+  body.addView(label(tr("Общий офлайн-словарь: значения, варианты и категории","Загальний офлайн-словник: значення, варіанти й категорії","Offline dictionary: meanings, variants and categories"),13f,0xffaaaaaa.toInt()))
   val source=slangLexicon ?: try{SlangLexicon(this).also{slangLexicon=it}}catch(e:Exception){null}
   body.addView(label(source?.let{tr("Записей: ${it.count()} · русский и английский","Записей: ${it.count()} · русский и английский","${it.count()} entries · Russian and English")}?:tr("Словарь недоступен","Словник недоступний","Lexicon unavailable"),12f,green))
   gap(body)
@@ -327,9 +333,8 @@ class MainActivity:Activity(){
   var last = 0L
   val intervals = mutableListOf<Long>()
   body.addView(button(tr("Tap tempo", "Tap tempo", "Tap tempo")) {
-   // Start audible metronome on the first tap so the user can hear the pulse
-   // while continuing to tap and calibrate the tempo.
-   if (!MetronomeService.isRunning) startMetronome()
+   // Give immediate audible feedback for each tap without starting the metronome.
+   tapTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 45)
    val now = android.os.SystemClock.elapsedRealtime()
    if (last > 0) {
     val delta = now - last
@@ -340,7 +345,7 @@ class MainActivity:Activity(){
      prefs.edit().putInt("metroBpm", metroBpm).apply()
      value.text = "$metroBpm BPM"
      seek.progress = metroBpm - 40
-     sendMetronomeUpdate()
+     if (MetronomeService.isRunning) sendMetronomeUpdate()
     } else intervals.clear()
    }
    last = now
@@ -348,5 +353,5 @@ class MainActivity:Activity(){
  }
  private fun settings(){body.addView(label(tr("Язык интерфейса","Мова інтерфейсу","Interface language")));listOf("ru" to "Русский","uk" to "Українська","en" to "English").forEach{(k,n)->body.addView(button(n){ui=k;prefs.edit().putString("ui",k).apply();show(3)})}}
  override fun onStop(){super.onStop();stopRecording();try{player?.pause();vocal?.pause()}catch(_:Exception){}}
- override fun onDestroy(){pending?.cancel(true);executor.shutdownNow();player?.release();vocal?.release();super.onDestroy()}
+ override fun onDestroy(){pending?.cancel(true);executor.shutdownNow();player?.release();vocal?.release();tapTone.release();super.onDestroy()}
 }
