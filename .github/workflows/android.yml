@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main, release/v0.5-google-play, feature/writer-toolkit-v1]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -35,3 +37,15 @@ jobs:
           name: RhymeLab-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish latest APK as public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: RhymeLab — Latest APK
+          body: |
+            Latest automatically built Android APK from the feature/writer-toolkit-v1 branch.
+            Download app-debug.apk below. This release asset is replaced by each successful build.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          make_latest: true
+          fail_on_unmatched_files: true
